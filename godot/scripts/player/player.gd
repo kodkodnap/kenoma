@@ -219,7 +219,7 @@ func has_line_of_sight_to(point: Vector3, exclude: Array[Node] = []) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position, point, 1)
 	query.collide_with_bodies = true
 	query.collide_with_areas = false
-	var excluded: Array[RID] = []
+	var excluded: Array[RID] = [get_rid()]
 	for node in exclude:
 		var collider := node as CollisionObject3D
 		if collider != null:
@@ -246,17 +246,20 @@ func _update_focus() -> void:
 	if not hit.is_empty():
 		target = hit.get("collider") as Interactable
 	if target != null:
-		var ignored: Array[Node] = [self]
+		var ancestors: Array[Node] = []
 		var node: Node = target
 		while node != null:
 			var collider := node as CollisionObject3D
 			if collider != null:
-				ignored.append(collider)
+				ancestors.append(collider)
 			node = node.get_parent()
-		# Se mira la cara frontal del mando, no su centro: los multipaneles comparten
-		# la colisión gruesa de la base sobre la que están montados.
+		# El mueble que soporta el mando no se cuenta como obstáculo, pero cualquier
+		# otro sólido bloquea: exigen rayo libre al centro y a la cara frontal.
+		var ignored: Array[Node] = [self]
+		ignored.append_array(ancestors)
 		var front := target.global_position + camera.global_basis.z * 0.5
-		if not has_line_of_sight_to(front, ignored):
+		if not has_line_of_sight_to(target.global_position, ancestors) \
+				or not has_line_of_sight_to(front, ignored):
 			target = null
 
 	if target == current_interactable:
