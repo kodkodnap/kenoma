@@ -11,6 +11,8 @@ const MODEL_PATH := "res://assets/models/snowcat.glb"
 const ITEM_LAYER := 4
 const WHEEL_RADIUS := 0.34
 const SPEED_DRAG := 12000.0
+const IMPACT_THRESHOLD := 1200.0
+const IMPACT_FULL_SCALE := 9000.0
 
 @export var engine_force: float = 9000.0
 @export var reverse_force: float = 4200.0
@@ -61,6 +63,8 @@ var _parts: Dictionary[String, Node3D] = {}
 var _terrain_probe: TerrainMap = null
 var _track_method: String = ""
 var _audio: SnowcatAudio = null
+var _impact: float = 0.0
+var _was_braking: bool = false
 var _beacon_light: OmniLight3D = null
 var _beacon_bulb: MeshInstance3D = null
 var _beacon_phase: float = 0.0
@@ -76,6 +80,8 @@ var _door_r_rest: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	add_to_group("snowcat")
+	contact_monitor = true
+	max_contacts_reported = 8
 	_collect_rays()
 	_load_model()
 	_collect_visuals()
@@ -133,6 +139,7 @@ func enter(player: Player) -> void:
 	_apply_driver_state(true)
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	_tween_doors(true)
+	_emit_audio("start", 1.0)
 	driver_changed.emit(driver)
 
 
@@ -157,6 +164,7 @@ func exit() -> void:
 	cab_interactable.enabled = true
 	_apply_driver_state(false)
 	_tween_doors(false)
+	_emit_audio("stop", 1.0)
 	driver_changed.emit(null)
 
 
@@ -193,6 +201,18 @@ func set_plow_raised(value: bool) -> void:
 		tween.tween_property(blade, "position", target, 0.4)
 		tween.parallel().tween_property(blade, "rotation", Vector3(tilt, 0.0, 0.0), 0.4)
 	plow_changed.emit(value)
+	_emit_audio("plow", 0.8)
+
+
+func _emit_audio(kind: String, strength: float) -> void:
+	if _audio != null:
+		_audio.trigger_event(kind, strength)
+
+
+func _report_impact(impulse: float) -> void:
+	var strength := clampf(impulse / IMPACT_FULL_SCALE, 0.0, 1.0)
+	_impact = maxf(_impact, strength)
+	_emit_audio("impact", strength)
 
 
 # ---------------------------------------------------------------- entrada
@@ -218,7 +238,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look_pitch = clampf(_look_pitch - motion.relative.y * look_sensitivity, -look_limit * 0.6, look_limit * 0.6)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if driver != null:
 		throttle = _throttle_axis()
 		steer = _steer_axis()
@@ -227,9 +247,14 @@ func _physics_process(_delta: float) -> void:
 		throttle = 0.0
 		steer = 0.0
 		braking = true
+	if braking and not _was_braking:
+		_emit_audio("brake", 0.7)
+	_was_braking = braking
+	_impact = maxf(0.0, _impact - delta * 2.0)
 	_restrain_cargo()
 	if _audio != null:
-		_audio.update_state(is_driving(), absf(throttle), linear_velocity.length(), grounded)
+		_audio.update_state(is_driving(), throttle, linear_velocity.length(), grounded,
+			braking, _impact)
 
 
 func _throttle_axis() -> float:
@@ -359,6 +384,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var horizontal := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
 		state.apply_force(-horizontal * brake_force * scale, Vector3.ZERO)
 		state.apply_torque(-state.angular_velocity * brake_torque * scale)
+	for i in state.get_contact_count():
+		var impulse := state.get_contact_impulse(i)
+		if impulse.length() > IMPACT_THRESHOLD:
+			_report_impact(impulse.length())
 
 
 func _track_factor(x: float, z: float) -> float:
@@ -479,6 +508,7 @@ func _store_rest_transforms() -> void:
 
 
 func _tween_doors(open: bool) -> void:
+	_emit_audio("door", 0.7)
 	var tween := create_tween()
 	var door_l := _part("Door_L")
 	var door_r := _part("Door_R")

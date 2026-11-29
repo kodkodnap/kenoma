@@ -1526,12 +1526,33 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_check(int(visible_budget["triangles"]) > 0
 		and int(fallback_budget["triangles"]) > int(visible_budget["triangles"]),
 		"el presupuesto cuenta el GLB visible sin duplicar el fallback oculto", failures)
+	var bus_idx := AudioServer.get_bus_index(&"Snowcat")
+	_check(bus_idx >= 0, "existe el bus de audio Snowcat", failures)
+	if bus_idx >= 0:
+		_check(is_equal_approx(AudioServer.get_bus_volume_db(bus_idx), -18.0),
+			"el bus Snowcat queda a -18 dB", failures)
+		_check(AudioServer.get_bus_effect_count(bus_idx) >= 1
+			and AudioServer.get_bus_effect(bus_idx, 0) is AudioEffectLimiter,
+			"el bus Snowcat lleva limitador", failures)
 	var audio := vehicle.get_node_or_null("SnowcatAudio") as SnowcatAudio
 	_check(audio != null, "Snowcat tiene audio procedural", failures)
 	if audio != null:
 		var stream := audio.get_node_or_null("SnowcatStream") as AudioStreamPlayer3D
 		_check(stream != null and stream.playing and stream.stream is AudioStreamGenerator,
 			"el generador procedural del Snowcat está reproduciendo", failures)
+		if stream != null:
+			_check(stream.bus == &"Snowcat", "el player del Snowcat usa el bus Snowcat", failures)
+			_check(is_equal_approx(stream.max_db, 0.0), "max_db del player a 0", failures)
+			_check(is_equal_approx(stream.unit_size, 5.0), "unit_size del player a 5 m", failures)
+			_check(audio.volume_db <= -6.0, "el player del Snowcat queda a -6 dB o menos", failures)
+			_check(audio.has_method("trigger_event"), "SnowcatAudio expone trigger_event", failures)
+			if audio.has_method("trigger_event"):
+				audio.call("trigger_event", "start", 1.0)
+				await process_frame
+				_check(str(audio.get("_last_event")) == "start",
+					"trigger_event guarda el tipo de evento", failures)
+				_check(float(audio.get("_event_gain")) > 0.0,
+					"trigger_event arma la envolvente del evento", failures)
 	for i in 90:
 		await physics_frame
 	_check(vehicle.grounded and vehicle.global_position.y > 0.3 and vehicle.global_position.y < 0.8,
@@ -1576,6 +1597,10 @@ func _test_snowcat(failures: Array[String]) -> bool:
 		_check(bool(vehicle.call("_can_enter", operator)),
 			"retirar la caja restaura la entrada", failures)
 	vehicle.enter(operator)
+	if audio != null:
+		await process_frame
+		_check(str(audio.get("_last_event")) == "start",
+			"entrar al Snowcat dispara el arranque", failures)
 	# Task B: cámara anclada al ojo del conductor.
 	# near se almacena en float32: 0.12 se lee como 0.11999999...
 	_check(vehicle.cab_camera.near >= 0.119, "cámara de cabina con near >= 0,12", failures)
@@ -1607,6 +1632,12 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	var blade := model.find_child("Plow_Blade", true, false) as Node3D if model != null else null
 	var blade_rest := blade.position if blade != null else Vector3.ZERO
 	vehicle.set_plow_raised(true)
+	await process_frame
+	if audio != null:
+		var last_event := str(audio.get("_last_event"))
+		_check(last_event == "plow" or last_event == "brake",
+			"la pala dispara un evento de audio", failures)
+		_check(last_event == "plow", "la pala dispara el evento plow", failures)
 	await create_timer(0.45).timeout
 	_check(vehicle.plow_raised and blade != null and blade.position.y > blade_rest.y + 0.6,
 		"Snowcat levanta físicamente la pala", failures)
@@ -1646,6 +1677,23 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	Input.action_release("jump")
 	_check(vehicle.linear_velocity.length() < brake_start * 0.4,
 		"el freno reduce la velocidad al menos un 60 %", failures)
+	if audio != null:
+		_check(str(audio.get("_last_event")) == "brake",
+			"frenar dispara el evento brake", failures)
+		_check(_number(audio, "_braking", 0.0) > 0.5,
+			"el audio recibe el estado de frenado", failures)
+		_check(_number(audio, "_rpm", 0.0) > 0.2,
+			"el régimen del motor sigue a velocidad y acelerador", failures)
+	Input.action_press("move_back")
+	for i in 20:
+		await physics_frame
+	if audio != null:
+		_check(_number(audio, "_reverse", 0.0) > 0.5
+			and is_equal_approx(float(audio.get("_throttle")), 1.0),
+			"el audio distingue la reversa del acelerador con signo", failures)
+	Input.action_release("move_back")
+	for i in 2:
+		await physics_frame
 	# Task B: un segundo operador no arrebata la cabina al conductor.
 	var operator2 := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
 	arena.add_child(operator2)
@@ -1663,6 +1711,13 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	vehicle.exit()
 	_check(not vehicle.is_driving() and vehicle.get_driver() == null,
 		"Snowcat libera al conductor", failures)
+	if audio != null:
+		_check(str(audio.get("_last_event")) == "stop",
+			"salir del Snowcat dispara el apagado", failures)
+		await physics_frame
+		vehicle.call("_tween_doors", true)
+		_check(str(audio.get("_last_event")) == "door",
+			"mover las puertas dispara el evento door", failures)
 	_check(operator.visible and not operator.collision.disabled
 		and operator.is_physics_processing() and operator.is_processing()
 		and operator.is_processing_input() and operator.is_processing_unhandled_input(),
@@ -1677,6 +1732,16 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	if audio != null:
 		_check(not bool(audio.get("_engine_on")) and is_zero_approx(float(audio.get("_throttle"))),
 			"el audio apaga el motor al salir", failures)
+		_check(vehicle.has_method("_report_impact")
+			and vehicle.contact_monitor and vehicle.max_contacts_reported > 0,
+			"el Snowcat informa de impactos al audio", failures)
+		if vehicle.has_method("_report_impact"):
+			vehicle.call("_report_impact", 6000.0)
+			await process_frame
+			_check(str(audio.get("_last_event")) == "impact",
+				"un impacto por encima del umbral dispara el evento impact", failures)
+			_check(_number(audio, "_impact", 0.0) > 0.0,
+				"el audio recibe la magnitud del impacto", failures)
 	_release_actions()
 	arena.queue_free()
 	await process_frame
