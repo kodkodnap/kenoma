@@ -156,7 +156,7 @@ unas montañas triangulares y una pista difícil de atravesar.
 ### 6.7 Pruebas y documentación (Bloque F)
 
 - `tests/smoke.gd`: añadir regresiones de despeje de cámara, conducción en pendiente real, salida
-  apoyada, eventos de audio, continuidad de la pista y presupuesto. Mantener las 384 existentes.
+  apoyada, eventos de audio, continuidad de la pista y presupuesto. Mantener los checks existentes.
 - `docs/ASSETS.md`: actualizar §5 (tris reales, estado integrado), §6 (A-02 con `DriverEye`, bbox
   y materiales) y §7 (audio).
 - `godot/AGENTS.md`: ya corregido `150k → 600k` (cifra vigente), en concordancia con el resto de docs.

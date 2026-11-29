@@ -5,7 +5,7 @@
 > **Regla:** un hito solo se marca **hecho** cuando pasa `--headless --import`, pasa
 > `tests/smoke.gd` entero, se verifica visualmente en Forward+ y la documentación queda al día.
 
-## Estado actual (Base técnica ya construida — 384 checks en verde)
+## Estado actual (Base técnica ya construida — 477 checks en verde)
 
 Los hitos iniciales construyeron la base sistémica pura en `scripts/core/` y los primeros
 prototipos jugables. Se **conserva toda la lógica pura y la interacción física** que ya funciona:
@@ -25,16 +25,21 @@ prototipos jugables. Se **conserva toda la lógica pura y la interacción físic
 
 | # | Hito | Objetivo principal | Estado |
 |---:|---|---|---|
-| **0–6** | Fundación sistémica (prototipo v1) | Jugador, interacción, energía, cadena de señal parcial, ciclo diario (384 checks) | **hecho (base conservada)** |
+| **0–6** | Fundación sistémica (prototipo v1) | Jugador, interacción, energía, cadena de señal parcial, ciclo diario (477 checks en verde) | **hecho (base conservada)** |
 | **7** | **Nueva Base en Voladizo + Estación de Señales Completa** | Ya hecho: `BaseLayout`/`BaseBuilder` sustituidos por la Estación Kenoma en voladizo y los kits visuales 1–4 construidos (ver `PILOT_SIGNAL_WING.md`). Queda cerrar Playback físico + Impresora Matricial, retirar el overlay de señales y limpiar `TestMachine`/`TestItem`/`TestPanel`. Arquitectura amplia de las 2 referencias: ala en voladizo, luz cálida, pasillos ≥ 3,5 m, garaje abajo, sin vallas | **siguiente (en curso)** |
-| **8** | **Valle Alpino Grande + Snowcat** | Mapa exterior grande nevado (hora azul, pinos, claro frontal, pico lejano con domo radar rojo), **Snowcat de orugas** con física/carga, 24 platos, 3 transformadores, 3 radares y entregas en plataforma | pendiente |
+| **8** | **Valle Alpino Grande + Snowcat** | Mapa exterior grande nevado (hora azul, pinos, claro frontal, pico lejano con domo radar rojo), **Snowcat de orugas** con física/carga, 24 platos, 3 transformadores, 3 radares y entregas en plataforma | **sistemas hechos** (pista 6–8 m hasta GATE, snowcat/cabina/física/audio y 477 checks en verde); **captura Forward+ y escucha pendientes** |
 | **9** | **Servidores, Consola y Hashcodes** | `ServerSystem` en sala amplia de servidores, minijuego de reparación, calibración de platos e impresión física de hashcodes en la impresora matricial | pendiente |
 | **10** | **Supervivencia y Atmósfera (Stats & Clima)** | `PlayerStats` (hambre, salud sin barra invasiva, sueño, paranoia/estrés), clima alpino (ventisca/niebla/tormenta) afectando nieve, visibilidad y snowcat | pendiente |
 | **11** | **Entidades, Radar y Tensión con Indicios (Anti-FNAF)** | Eventos aleatorios y entidades con pistas reales en el mundo/instrumentos/ventanal; cero jumpscares gratuitos ni mecánicas claustrofóbicas de puertas | pendiente |
-| **12** | **Modelos Definitivos (OpenCode + Blender MCP)** | Sustituir placeholders por modelos PBR semi-realistas estilizados según las fichas de `ASSETS.md` (`A-01`..`A-09`), LightmapGI e iluminación cálida/fría final | pendiente |
+| **12** | **Modelos Definitivos (OpenCode + Blender MCP)** | Sustituir placeholders por modelos PBR semi-realistas estilizados según las fichas de `ASSETS.md` (`A-01`..`A-09`), LightmapGI e iluminación cálida/fría final | **A-02 (snowcat) integrado y verificado en headless** (12.168 tris, 6 draws, `DriverEye` 0,353 m); resto de fichas, LightmapGI y captura Forward+ pendientes |
 | **13** | **Profundidad (Tier 2): Crafting, Cocina, Cámaras, Módulos** | Cocina/descanso completo, workbench, fotografía, mejoras del snowcat, módulos de estación y POIs del valle | pendiente |
 | **14** | **Narrativa y Eventos Avanzados (Tier 3–4)** | Arco semanal, facciones, sueños, secretos del mapa y finales propios | pendiente |
 | **15** | **Guardado, Menús, Accesibilidad y Pulido** | `SaveSystem` en disco, menú principal, opciones, subtítulos/accesibilidad, optimización final y build exportada | pendiente |
+
+> **Nota (cierre del rediseño del snowcat, Task F):** los sistemas de los hitos 8 y 12
+> están implementados y pasan `--headless --import` y `smoke.gd` (477 checks), pero la
+> regla de arriba exige también verificación visual en Forward+. Por eso no se marcan
+> como **hecho**: checklist de escucha y capturas pendientes en `SNOWCAT_INTEGRATION.md`.
 
 ---
 

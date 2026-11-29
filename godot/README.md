@@ -9,7 +9,7 @@ en un valle alpino nevado.
 - **Referencias visuales maestras:** [`references/art-direction/base-exterior.png`](../references/art-direction/base-exterior.png)
   y [`references/art-direction/base-interior-signal-room.png`](../references/art-direction/base-interior-signal-room.png).
 - **Estado:** base sistémica construida (jugador, interacción física, energía, cadena parcial de
-  señales, ciclo diario — 384 checks en `tests/smoke.gd`). Base amplia en voladizo y snowcat ya
+  señales, ciclo diario — 477 checks en `tests/smoke.gd`). Base amplia en voladizo y snowcat ya
   integrados; queda el cierre del **Hito 7** (Playback físico + impresora matricial, retirar el
   overlay `SignalConsole` y limpiar prototipos).
 

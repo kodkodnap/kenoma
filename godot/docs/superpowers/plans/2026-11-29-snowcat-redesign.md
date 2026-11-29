@@ -196,7 +196,7 @@ Mantener la firma `func _integrate_forces(state: PhysicsDirectBodyState3D) -> vo
 - [ ] **Step 4: Verificar**
 
 Run: `$GODOT --headless --path godot --script res://tests/smoke.gd`
-Expected: PASS, incluidos los 384 checks previos.
+Expected: PASS, incluidos los checks previos.
 
 - [ ] **Step 5: Commit**
 

@@ -1034,15 +1034,12 @@ func _build_exterior() -> void:
 	_kit_batch(KIT_ROCK_SCREE, scree_t, 0.0, 420.0, null, "LOD0")
 
 	# Eje de la pista principal: los props laterales se desplazan perpendicularmente
-	# (-offset > 4.6 m => road_factor = 0) para no bloquear al snowcat.
-	var road_pts := [
-		Vector2(10.5, -33.0), Vector2(13.0, -64.0), Vector2(28.0, -104.0),
-		Vector2(10.0, -148.0), Vector2(-36.0, -198.0), Vector2(-86.0, -258.0),
-	]
+	# (offset > 5 m => road_factor = 0) para no bloquear al snowcat.
+	var road_pts: Array = TerrainMap.road_points()
 
 	# 5 farolas del kit, en las ubicaciones de la pista y orientadas hacia el tramo cercano.
 	var lamp_specs := [
-		[0, 0.30, 5.2], [1, 0.12, 5.2], [1, 0.86, 5.2], [2, 0.58, 5.2], [3, 0.46, 5.2],
+		[0, 0.30, 6.2], [1, 0.12, 6.2], [1, 0.86, 6.2], [2, 0.58, 6.2], [3, 0.46, 6.2],
 	]
 	var lamp_t: Array = []
 	for spec_variant in lamp_specs:
@@ -1083,7 +1080,7 @@ func _build_exterior() -> void:
 	_kit_batch(KIT_SNOW_BANK, bank_t, 0.0, 320.0, null, "LOD1", 0)
 
 	# 4 bermas paralelas al borde de la pista entre z ≈ -45 y -180, sin pisar la rodada.
-	var berm_specs := [[0, 0.50, 5.2, -1], [1, 0.50, 5.2, 1], [2, 0.50, 5.2, -1], [3, 0.40, 5.2, 1]]
+	var berm_specs := [[0, 0.50, 6.2, -1], [1, 0.50, 6.2, 1], [2, 0.50, 6.2, -1], [3, 0.40, 6.2, 1]]
 	var berm_t: Array = []
 	for spec_variant in berm_specs:
 		var spec: Array = spec_variant
@@ -1112,8 +1109,8 @@ func _build_exterior() -> void:
 
 	# 6 estacas alternadas a ambos lados de la pista (8 -> 6 por presupuesto, sin colisión).
 	var marker_specs := [
-		[0, 0.40, 4.8, 1], [0, 0.85, 4.8, -1], [1, 0.30, 4.8, 1],
-		[1, 0.80, 4.8, -1], [2, 0.35, 4.8, 1], [3, 0.55, 4.8, -1],
+		[0, 0.40, 6.0, 1], [0, 0.85, 6.0, -1], [1, 0.30, 6.0, 1],
+		[1, 0.80, 6.0, -1], [2, 0.35, 6.0, 1], [3, 0.55, 6.0, -1],
 	]
 	var marker_t: Array = []
 	for spec_variant in marker_specs:

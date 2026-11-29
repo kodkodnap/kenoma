@@ -2,6 +2,16 @@ extends SceneTree
 ## Smoke test de los hitos 0–6:
 ## godot --headless --path . --script res://tests/smoke.gd
 
+class ContactStub extends Object:
+	var impulses: Array[Vector3] = []
+
+	func get_contact_count() -> int:
+		return impulses.size()
+
+	func get_contact_impulse(index: int) -> Vector3:
+		return impulses[index]
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -174,6 +184,28 @@ func _run() -> void:
 		await physics_frame
 	_check(player.current_interactable == machine.switch_interactable, "raycast enfoca el interruptor", failures)
 	_check(hud.prompt.text.contains("Mantén"), "HUD pide mantener para el interruptor", failures)
+
+	# Fix round 1: un sólido a <0,5 m del centro también bloquea el foco.
+	var focus_target := machine.switch_interactable
+	var focus_cam_pos := player.camera.global_position
+	var near_solid := StaticBody3D.new()
+	var near_solid_shape := CollisionShape3D.new()
+	var near_solid_box := BoxShape3D.new()
+	near_solid_box.size = Vector3(0.2, 0.2, 0.2)
+	near_solid_shape.shape = near_solid_box
+	near_solid.add_child(near_solid_shape)
+	main.add_child(near_solid)
+	near_solid.global_position = focus_target.global_position + (
+		focus_cam_pos - focus_target.global_position).normalized() * 0.35
+	for i in 3:
+		await physics_frame
+	_check(player.current_interactable != focus_target,
+		"un sólido a 0,35 m del centro del interruptor bloquea el foco", failures)
+	near_solid.queue_free()
+	for i in 3:
+		await physics_frame
+	_check(player.current_interactable == focus_target,
+		"retirar el sólido restaura el foco del interruptor", failures)
 
 	Input.action_press("interact")
 	for i in 90:
@@ -1398,9 +1430,142 @@ func _run() -> void:
 			_check(cycle_console.is_open(), "E abre la terminal", failures)
 			cycle_console.close()
 
+	await _test_terrain_road(failures)
 	_check(await _test_snowcat(failures) == true,
 		"las pruebas del Snowcat terminan sin errores de ejecución", failures)
 	_finish(failures)
+
+
+func _test_terrain_road(failures: Array[String]) -> void:
+	# Llamada dinámica para que el test RED falle por ausencia del método, no por parse error.
+	var tm := TerrainMap.new()
+	var road_pts: Array = tm.call(&"road_points") if tm.has_method(&"road_points") else []
+	_check(road_pts.size() == 9, "pista del Snowcat definida por 9 puntos", failures)
+	var last_pt: Vector2 = road_pts[8] if road_pts.size() == 9 else Vector2.ZERO
+	_check(last_pt == TerrainMap.GATE_POS, "la pista termina en GATE", failures)
+
+	var gate := TerrainMap.GATE_POS
+	_check(TerrainMap.road_factor(gate.x, gate.y) >= 0.99, "GATE dentro de la calzada", failures)
+	# Punto interior del primer tramo (10.5,-33) -> (13,-64), con su perpendicular.
+	var axis := Vector2(11.75, -48.5)
+	var perp := Vector2(0.9968, 0.0803)
+	var near_pt := axis + perp * 3.0
+	var far_pt := axis + perp * 4.8
+	_check(TerrainMap.road_factor(near_pt.x, near_pt.y) >= 0.99,
+		"a 3 m del eje sigue dentro de la calzada", failures)
+	_check(TerrainMap.road_factor(far_pt.x, far_pt.y) <= 0.1,
+		"a 4,8 m del eje ya está fuera de la calzada", failures)
+
+	var max_jump := 0.0
+	if road_pts.size() == 9:
+		for i in range(road_pts.size() - 1):
+			var a: Vector2 = road_pts[i]
+			var b: Vector2 = road_pts[i + 1]
+			var steps := maxi(1, int(ceil(a.distance_to(b) / 2.0)))
+			var prev_y := TerrainMap.height_at(a.x, a.y)
+			for s in range(1, steps + 1):
+				var q: Vector2 = a.lerp(b, float(s) / float(steps))
+				var y := TerrainMap.height_at(q.x, q.y)
+				max_jump = maxf(max_jump, absf(y - prev_y))
+				prev_y = y
+	_check(max_jump < 1.5, "pista sin saltos de altura cada 2 m (max %.2f m)" % max_jump, failures)
+
+	var ring_y := -9999.0
+	if tm.has_method(&"height_for_ring"):
+		ring_y = float(tm.call(&"height_for_ring", 480.0, -300.0, 48.0, 480.0))
+	_check(absf(ring_y - TerrainMap.height_at(480.0, -300.0)) < 1.0,
+		"costura del anillo Outer sin salto de altura", failures)
+
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var terrain := TerrainBuilder.new() as TerrainBuilder
+	arena.add_child(terrain)
+	await process_frame
+	var ribbon := terrain.get_node_or_null("RoadRibbon") as StaticBody3D
+	var shape_node := ribbon.get_node_or_null("RoadRibbonShape") as CollisionShape3D if ribbon != null else null
+	var concave := shape_node.shape as ConcavePolygonShape3D if shape_node != null else null
+	_check(ribbon != null, "TerrainBuilder crea el nodo RoadRibbon", failures)
+	_check(concave != null and not concave.get_faces().is_empty(),
+		"RoadRibbon con colisión ConcavePolygonShape3D no vacía", failures)
+	_check(ribbon != null and ribbon.collision_layer == 1,
+		"RoadRibbon en la capa física 1", failures)
+
+	var mesh_inst := ribbon.get_node_or_null("RoadRibbonMesh") as MeshInstance3D if ribbon != null else null
+	var mesh_arrays: Array = []
+	if mesh_inst != null and mesh_inst.mesh != null and mesh_inst.mesh.get_surface_count() > 0:
+		mesh_arrays = mesh_inst.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX] if not mesh_arrays.is_empty() else PackedVector3Array()
+	var min_lift := INF if not verts.is_empty() else -1.0
+	for v in verts:
+		min_lift = minf(min_lift, v.y - TerrainMap.height_at(v.x, v.z))
+	_check(min_lift >= 0.02,
+		"malla visual de la cinta al menos 0,02 m sobre el terreno (min %.3f m)" % min_lift, failures)
+	var col_faces: PackedVector3Array = concave.get_faces() if concave != null else PackedVector3Array()
+	var max_col_error := 0.0
+	for v in col_faces:
+		max_col_error = maxf(max_col_error, absf(v.y - TerrainMap.height_at(v.x, v.z)))
+	_check(max_col_error < 0.001,
+		"colisión de la cinta en la altura original (max %.4f m)" % max_col_error, failures)
+	arena.queue_free()
+
+
+func _min_eye_clearance(vehicle: Snowcat) -> float:
+	var eye := vehicle.find_child("DriverEye", true, false) as Node3D
+	if eye == null:
+		return INF
+	var nearest := INF
+	for child in vehicle.model_root.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		var mesh := instance.mesh
+		if mesh == null:
+			continue
+		var glass := false
+		for surface in mesh.get_surface_count():
+			var material := instance.get_active_material(surface)
+			if material != null and material.resource_name.contains("Glass"):
+				glass = true
+		if glass:
+			continue
+		for vertex in mesh.get_faces():
+			nearest = minf(nearest, eye.global_position.distance_to(instance.global_transform * vertex))
+	return nearest
+
+
+func _check_model_shape(vehicle: Snowcat, failures: Array[String]) -> void:
+	var model := vehicle.model_root.get_child(0) as Node3D if vehicle.model_root.get_child_count() > 0 else null
+	_check(model != null, "Snowcat instancia la raíz del GLB para medirla", failures)
+	if model == null:
+		return
+	var bounds := AABB()
+	var first := true
+	var tris := 0
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		var mesh := instance.mesh
+		if mesh == null:
+			continue
+		var local := vehicle.global_transform.affine_inverse() * instance.global_transform * mesh.get_aabb()
+		bounds = local if first else bounds.merge(local)
+		first = false
+		tris += mesh.get_faces().size() / 3
+	var size := bounds.size if not first else Vector3.ZERO
+	_check(absf(size.x - 2.4) < 0.25, "el GLB mide 2,4 m de ancho (medido %.2f)" % size.x, failures)
+	_check(absf(size.y - 2.5) < 0.25, "el GLB mide 2,5 m de alto (medido %.2f)" % size.y, failures)
+	_check(absf(size.z - 4.2) < 0.35, "el GLB mide 4,2 m de largo (medido %.2f)" % size.z, failures)
+	_check(tris >= 8000 and tris <= 14000, "el GLB tiene entre 8.000 y 14.000 tris (medidos %d)" % tris, failures)
+	_check(_min_eye_clearance(vehicle) >= 0.30, "DriverEye con >=0,30 m de despeje", failures)
+	_check(model.find_child("DriverEye", true, false) != null,
+		"el GLB incluye el marcador DriverEye", failures)
+	var required_nodes: Array[String] = [
+		"Track_L", "Track_R",
+		"Wheel_L_01", "Wheel_L_02", "Wheel_L_03", "Wheel_L_04", "Wheel_L_05",
+		"Wheel_R_01", "Wheel_R_02", "Wheel_R_03", "Wheel_R_04", "Wheel_R_05",
+		"Door_L", "Door_R", "Plow_Blade", "Cargo_Bed", "Beacon", "Headlight_L", "Headlight_R",
+	]
+	for node_name in required_nodes:
+		_check(model.find_child(node_name, true, false) != null,
+			"el GLB incluye el nodo " + node_name, failures)
 
 
 func _test_snowcat(failures: Array[String]) -> bool:
@@ -1411,7 +1576,7 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	var floor_body := StaticBody3D.new()
 	var floor_shape := CollisionShape3D.new()
 	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(80.0, 1.0, 80.0)
+	floor_box.size = Vector3(400.0, 1.0, 400.0)
 	floor_shape.shape = floor_box
 	floor_body.position.y = -0.5
 	floor_body.add_child(floor_shape)
@@ -1426,6 +1591,11 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	var model := vehicle.model_root.get_child(0) as Node3D if vehicle.model_root.get_child_count() > 0 else null
 	_check(model != null and model.scene_file_path == Snowcat.MODEL_PATH and not vehicle.fallback.visible,
 		"Snowcat carga snowcat.glb y oculta el fallback", failures)
+	_check_model_shape(vehicle, failures)
+	var track_l := model.find_child("Track_L", true, false) as MeshInstance3D if model != null else null
+	var track_material := track_l.get_active_material(0) as StandardMaterial3D if track_l != null else null
+	_check(track_material != null, "Track_L del GLB expone su material real", failures)
+	var uv_start: float = track_material.uv1_offset.x if track_material != null else 0.0
 	var visible_budget := _count_budget(vehicle)
 	vehicle.fallback.visible = true
 	var fallback_budget := _count_budget(vehicle)
@@ -1433,12 +1603,38 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_check(int(visible_budget["triangles"]) > 0
 		and int(fallback_budget["triangles"]) > int(visible_budget["triangles"]),
 		"el presupuesto cuenta el GLB visible sin duplicar el fallback oculto", failures)
+	var budget: Dictionary = _count_budget(model) if model != null else {}
+	_check(int(budget.get("triangles", 0)) < 20000
+			and int(budget.get("draws", 0)) <= 6,
+		"presupuesto del Snowcat: <20k tris y <=6 draws (%d tris, %d draws)" % [
+			int(budget.get("triangles", 0)), int(budget.get("draws", 0))], failures)
+	var bus_idx := AudioServer.get_bus_index(&"Snowcat")
+	_check(bus_idx >= 0, "existe el bus de audio Snowcat", failures)
+	if bus_idx >= 0:
+		_check(is_equal_approx(AudioServer.get_bus_volume_db(bus_idx), -18.0),
+			"el bus Snowcat queda a -18 dB", failures)
+		_check(AudioServer.get_bus_effect_count(bus_idx) >= 1
+			and AudioServer.get_bus_effect(bus_idx, 0) is AudioEffectLimiter,
+			"el bus Snowcat lleva limitador", failures)
 	var audio := vehicle.get_node_or_null("SnowcatAudio") as SnowcatAudio
 	_check(audio != null, "Snowcat tiene audio procedural", failures)
 	if audio != null:
 		var stream := audio.get_node_or_null("SnowcatStream") as AudioStreamPlayer3D
 		_check(stream != null and stream.playing and stream.stream is AudioStreamGenerator,
 			"el generador procedural del Snowcat está reproduciendo", failures)
+		if stream != null:
+			_check(stream.bus == &"Snowcat", "el player del Snowcat usa el bus Snowcat", failures)
+			_check(is_equal_approx(stream.max_db, 0.0), "max_db del player a 0", failures)
+			_check(is_equal_approx(stream.unit_size, 5.0), "unit_size del player a 5 m", failures)
+			_check(audio.volume_db <= -6.0, "el player del Snowcat queda a -6 dB o menos", failures)
+			_check(audio.has_method("trigger_event"), "SnowcatAudio expone trigger_event", failures)
+			if audio.has_method("trigger_event"):
+				audio.call("trigger_event", "start", 1.0)
+				await process_frame
+				_check(str(audio.get("_last_event")) == "start",
+					"trigger_event guarda el tipo de evento", failures)
+				_check(float(audio.get("_event_gain")) > 0.0,
+					"trigger_event arma la envolvente del evento", failures)
 	for i in 90:
 		await physics_frame
 	_check(vehicle.grounded and vehicle.global_position.y > 0.3 and vehicle.global_position.y < 0.8,
@@ -1446,7 +1642,59 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	for ray: RayCast3D in vehicle.suspension.get_children():
 		_check(ray.is_colliding() and ray.get_collider() == floor_body,
 			"la suspensión detecta el suelo: " + ray.name, failures)
+	var ray_nodes := vehicle.suspension.get_children()
+	var ray_masks: Array[int] = []
+	for node in ray_nodes:
+		ray_masks.append((node as RayCast3D).collision_mask)
+	for i in 4:
+		(ray_nodes[i] as RayCast3D).collision_mask = 0
+	await physics_frame
+	_check(not vehicle.grounded, "grounded exige al menos 3 contactos", failures)
+	for i in ray_nodes.size():
+		(ray_nodes[i] as RayCast3D).collision_mask = ray_masks[i]
+	await physics_frame
+	_check(vehicle.grounded, "grounded se restaura con los 6 rayos", failures)
+	# Task B: entrada validada por DoorPoint y línea de visión despejada.
+	var door_point := vehicle.find_child("DoorPoint", true, false) as Node3D
+	_check(door_point != null, "Snowcat expone el marcador DoorPoint", failures)
+	if door_point != null:
+		operator.global_position = door_point.global_position + Vector3(-1.4, -1.55, 0.0)
+		operator.global_position.y = 0.1
+		await physics_frame
+		_check(bool(vehicle.call("_can_enter", operator)),
+			"el operador junto a la puerta puede entrar", failures)
+		var blocker := StaticBody3D.new()
+		var blocker_shape := CollisionShape3D.new()
+		var blocker_box := BoxShape3D.new()
+		blocker_box.size = Vector3(0.4, 3.0, 1.0)
+		blocker_shape.shape = blocker_box
+		blocker.add_child(blocker_shape)
+		arena.add_child(blocker)
+		blocker.global_position = (operator.camera.global_position + door_point.global_position) * 0.5
+		await physics_frame
+		_check(not bool(vehicle.call("_can_enter", operator)),
+			"una caja entre operador y DoorPoint bloquea la entrada", failures)
+		blocker.queue_free()
+		await process_frame
+		_check(bool(vehicle.call("_can_enter", operator)),
+			"retirar la caja restaura la entrada", failures)
 	vehicle.enter(operator)
+	if audio != null:
+		await process_frame
+		_check(str(audio.get("_last_event")) == "start",
+			"entrar al Snowcat dispara el arranque", failures)
+	# Task B: cámara anclada al ojo del conductor.
+	# near se almacena en float32: 0.12 se lee como 0.11999999...
+	_check(vehicle.cab_camera.near >= 0.119, "cámara de cabina con near >= 0,12", failures)
+	var driver_eye := vehicle.find_child("DriverEye", true, false) as Node3D
+	_check(driver_eye != null, "marcador DriverEye disponible", failures)
+	if driver_eye != null:
+		_check(vehicle.cab_camera_rig.global_position.distance_to(driver_eye.global_position) < 0.02,
+			"el rig de cámara queda anclado al ojo al entrar", failures)
+	var clearance := _number(vehicle, &"debug_eye_clearance", 0.0)
+	_check(clearance >= 0.30, "debug_eye_clearance >= 0,30 m (%.3f)" % clearance, failures)
+	_check(is_equal_approx(clearance, _min_eye_clearance(vehicle)),
+		"debug_eye_clearance coincide con el despeje medido del GLB", failures)
 	_check(vehicle.get_driver() == operator and vehicle.is_driving(),
 		"Snowcat acepta al conductor", failures)
 	_check(not operator.visible and operator.collision.disabled
@@ -1466,6 +1714,12 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	var blade := model.find_child("Plow_Blade", true, false) as Node3D if model != null else null
 	var blade_rest := blade.position if blade != null else Vector3.ZERO
 	vehicle.set_plow_raised(true)
+	await process_frame
+	if audio != null:
+		var last_event := str(audio.get("_last_event"))
+		_check(last_event == "plow" or last_event == "brake",
+			"la pala dispara un evento de audio", failures)
+		_check(last_event == "plow", "la pala dispara el evento plow", failures)
 	await create_timer(0.45).timeout
 	_check(vehicle.plow_raised and blade != null and blade.position.y > blade_rest.y + 0.6,
 		"Snowcat levanta físicamente la pala", failures)
@@ -1477,6 +1731,13 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	Input.action_press("move_forward")
 	for i in 120:
 		await physics_frame
+	_check(_number(vehicle, &"debug_traction_calls", -1.0) == 1.0,
+		"la tracción se aplica una sola vez por tick", failures)
+	_check(_number(vehicle, &"debug_total_spring", 0.0) > 0.0,
+		"la suspensión acumula su fuerza de resorte", failures)
+	if track_material != null:
+		_check(not is_equal_approx(track_material.uv1_offset.x, uv_start),
+			"el material real de Track_L desplaza su UV al acelerar", failures)
 	Input.action_release("move_forward")
 	_check(start.z - vehicle.global_position.z > 2.0 and vehicle.linear_velocity.length() > 1.0
 		and vehicle.global_position.y > 0.0 and vehicle.grounded,
@@ -1485,9 +1746,74 @@ func _test_snowcat(failures: Array[String]) -> bool:
 		_check(bool(audio.get("_engine_on")) and is_equal_approx(float(audio.get("_throttle")), 1.0)
 			and float(audio.get("_speed_mps")) > 1.0 and bool(audio.get("_grounded")),
 			"el audio recibe conductor, acelerador, velocidad y contacto reales", failures)
+	# Task C: frenos con conductor y límite suave de velocidad.
+	Input.action_press("move_forward")
+	for i in 90:
+		await physics_frame
+	Input.action_release("move_forward")
+	var brake_start := vehicle.linear_velocity.length()
+	_check(brake_start > 5.0, "el snowcat supera 5 m/s antes de frenar (%.2f)" % brake_start, failures)
+	Input.action_press("jump")
+	for i in 40:
+		await physics_frame
+	Input.action_release("jump")
+	_check(vehicle.linear_velocity.length() < brake_start * 0.4,
+		"el freno reduce la velocidad al menos un 60 %", failures)
+	if audio != null:
+		_check(str(audio.get("_last_event")) == "brake",
+			"frenar dispara el evento brake", failures)
+		_check(_number(audio, "_braking", 0.0) > 0.5,
+			"el audio recibe el estado de frenado", failures)
+		_check(_number(audio, "_rpm", 0.0) > 0.2,
+			"el régimen del motor sigue a velocidad y acelerador", failures)
+	Input.action_press("move_back")
+	for i in 20:
+		await physics_frame
+	if audio != null:
+		_check(_number(audio, "_reverse", 0.0) > 0.5
+			and is_equal_approx(float(audio.get("_throttle")), 1.0),
+			"el audio distingue la reversa del acelerador con signo", failures)
+	Input.action_release("move_back")
+	for i in 2:
+		await physics_frame
+	# Task B: un segundo operador no arrebata la cabina al conductor.
+	var operator2 := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	arena.add_child(operator2)
+	if door_point != null:
+		operator2.global_position = door_point.global_position + Vector3(0.0, -1.55, 2.0)
+		operator2.global_position.y = 0.1
+	await process_frame
+	vehicle.enter(operator2)
+	_check(vehicle.get_driver() != operator2 and vehicle.get_driver() == operator,
+		"un segundo operador no desplaza al conductor", failures)
+	_check(not operator2.camera.current,
+		"el segundo operador conserva su cámara apagada", failures)
+	operator2.queue_free()
+	await process_frame
+	vehicle.set("_was_braking", false)
 	vehicle.exit()
 	_check(not vehicle.is_driving() and vehicle.get_driver() == null,
 		"Snowcat libera al conductor", failures)
+	if audio != null:
+		_check(str(audio.get("_last_event")) == "stop",
+			"salir del Snowcat dispara el apagado", failures)
+		for i in 2:
+			await physics_frame
+		_check(str(audio.get("_last_event")) == "stop",
+			"el freno no suena sin conductor tras salir", failures)
+		vehicle.call("_tween_doors", true)
+		_check(str(audio.get("_last_event")) == "door",
+			"mover las puertas dispara el evento door", failures)
+		for i in 60:
+			await process_frame
+			var played_wait: Variant = audio.get("_played_events")
+			if played_wait is Array and (played_wait as Array).has("door") \
+					and (played_wait as Array).has("start") and (played_wait as Array).has("stop"):
+				break
+		var played_flow: Variant = audio.get("_played_events")
+		_check(played_flow is Array and (played_flow as Array).has("door")
+			and (played_flow as Array).has("start") and (played_flow as Array).has("stop"),
+			"entrar y salir de verdad sintetiza puerta, arranque y apagado", failures)
 	_check(operator.visible and not operator.collision.disabled
 		and operator.is_physics_processing() and operator.is_processing()
 		and operator.is_processing_input() and operator.is_processing_unhandled_input(),
@@ -1495,15 +1821,141 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_check(operator.camera.current and not vehicle.cab_camera.current
 		and operator.velocity == Vector3.ZERO and vehicle.cab_interactable.enabled,
 		"salir restaura cámara, velocidad e interacción del jugador", failures)
+	_check(absf(operator.global_position.y - 0.05) < 0.06,
+		"salir deja al jugador sobre el suelo plano (y=%.2f)" % operator.global_position.y, failures)
 	for i in 2:
 		await physics_frame
 	if audio != null:
 		_check(not bool(audio.get("_engine_on")) and is_zero_approx(float(audio.get("_throttle"))),
 			"el audio apaga el motor al salir", failures)
+		_check(vehicle.has_method("_check_impacts")
+			and vehicle.contact_monitor and vehicle.max_contacts_reported > 0,
+			"el Snowcat comprueba impulsos de contacto", failures)
+		if vehicle.has_method("_check_impacts"):
+			var contact := ContactStub.new()
+			contact.impulses = [Vector3(0.0, 2000.0, 0.0)]
+			vehicle.call("_check_impacts", contact)
+			await physics_frame
+			_check(_number(audio, "_impact", 0.0) > 0.0,
+				"el audio recibe la magnitud del impacto", failures)
+			for i in 3:
+				await physics_frame
+				vehicle.call("_check_impacts", contact)
+			_check(_number(vehicle, "debug_impact_count", 0.0) == 1.0,
+				"un contacto sostenido dispara un solo impacto", failures)
+			_check(str(audio.get("_last_event")) == "impact",
+				"un impulso por encima del umbral dispara impact", failures)
+			for i in 16:
+				await physics_frame
+			vehicle.call("_check_impacts", contact)
+			_check(_number(vehicle, "debug_impact_count", 0.0) == 2.0,
+				"tras el debounce un nuevo impacto vuelve a sonar", failures)
 	_release_actions()
 	arena.queue_free()
 	await process_frame
+	await _test_snowcat_slope(failures)
+	await _test_snowcat_top_speed(failures)
 	return true
+
+
+func _seat_test_driver(vehicle: Snowcat, operator: Player) -> void:
+	# Asiento directo para pruebas de física: no hay singleton ni Player global.
+	operator.set_physics_process(false)
+	operator.set_process(false)
+	operator.set_process_input(false)
+	operator.set_process_unhandled_input(false)
+	operator.collision.disabled = true
+	operator.visible = false
+	vehicle.driver = operator
+	vehicle._apply_driver_state(true)
+
+
+func _test_snowcat_slope(failures: Array[String]) -> void:
+	_release_actions()
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var slope := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(80.0, 1.0, 80.0)
+	shape.shape = box
+	slope.add_child(shape)
+	slope.position.y = -0.5
+	slope.rotation.x = deg_to_rad(15.0)
+	arena.add_child(slope)
+	var vehicle := (load("res://scenes/vehicles/snowcat.tscn") as PackedScene).instantiate() as Snowcat
+	vehicle.position = Vector3(0.0, -0.5, 4.0)
+	vehicle.rotation.x = deg_to_rad(15.0)
+	arena.add_child(vehicle)
+	var operator := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	arena.add_child(operator)
+	await process_frame
+	_seat_test_driver(vehicle, operator)
+	var start := vehicle.global_position
+	Input.action_press("move_forward")
+	var grounded_frames := 0
+	var max_bounce := 0.0
+	for i in 120:
+		await physics_frame
+		if vehicle.grounded:
+			grounded_frames += 1
+		max_bounce = maxf(max_bounce, absf(vehicle.linear_velocity.y))
+	Input.action_release("move_forward")
+	_check(vehicle.global_position.z < start.z - 1.5,
+		"el snowcat avanza cuesta arriba", failures)
+	_check(vehicle.global_position.y > start.y + 0.3,
+		"el snowcat gana altura sobre la pendiente", failures)
+	_check(grounded_frames >= 80,
+		"la suspensión mantiene contacto en la pendiente (%d/120)" % grounded_frames, failures)
+	_check(max_bounce < 1.5, "la pendiente no rebota (%.2f m/s)" % max_bounce, failures)
+	vehicle.driver = null
+	_release_actions()
+	arena.queue_free()
+	await process_frame
+
+
+func _test_snowcat_top_speed(failures: Array[String]) -> void:
+	_release_actions()
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(600.0, 1.0, 600.0)
+	shape.shape = box
+	floor_body.add_child(shape)
+	floor_body.position.y = -0.5
+	arena.add_child(floor_body)
+	var vehicle := (load("res://scenes/vehicles/snowcat.tscn") as PackedScene).instantiate() as Snowcat
+	vehicle.position = Vector3(0.0, 0.5, 0.0)
+	arena.add_child(vehicle)
+	var operator := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	arena.add_child(operator)
+	await process_frame
+	_seat_test_driver(vehicle, operator)
+	for i in 60:
+		await physics_frame
+	Input.action_press("move_forward")
+	var previous := 0.0
+	var peak := 0.0
+	var max_step := 0.0
+	for i in 300:
+		await physics_frame
+		var speed := vehicle.linear_velocity.length()
+		peak = maxf(peak, speed)
+		max_step = maxf(max_step, absf(speed - previous))
+		previous = speed
+	Input.action_release("move_forward")
+	_check(peak <= vehicle.max_speed + 1.5,
+		"la velocidad no excede el límite (%.2f m/s)" % peak, failures)
+	_check(max_step < 0.4,
+		"el límite no recorta de golpe (%.3f m/s por frame)" % max_step, failures)
+	vehicle.driver = null
+	_release_actions()
+	arena.queue_free()
+	await process_frame
 
 
 func _align_signal(system: SignalSystem, def: SignalDef) -> void:

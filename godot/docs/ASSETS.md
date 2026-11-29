@@ -67,7 +67,7 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | Disco de señal | `scenes/items/disk_media.tscn` | < 100 | hecho | 0,24×0,02×0,16 m; placa `Label3D` + LED |
 | Bandeja de discos | `scripts/interaction/disk_dock.gd` | 0 | hecho | Ranura física de inserción |
 | Prototipos heredados (`TestMachine`, `TestItem`) | `scenes/machines/test_machine.tscn`, `scenes/items/test_item.tscn` | < 500 | **a retirar** | Se eliminan al rehacer la base y actualizar el smoke |
-| Snowcat A-02 | `assets/models/snowcat.glb` | 12.168 | integrado en Godot (desde `7395dfe`) | 25 nodos con pivotes (puertas, orugas, ruedas, pala); 3 materiales con textura (`SC_Body`, `SC_Track_L`, `SC_Track_R`); UV continuo en orugas para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift`. Bbox 4,250 × 2,446 × 2,590 m; artefacto definitivo: GLB modificado + `Untitled.blend` + texturas `SC_*` (ver `snowcatspec.md`) |
+| Snowcat A-02 | `assets/models/snowcat.glb` | 12.168 | integrado (rediseño 2026-11-29 verificado) | 2,45×2,59×4,25 m (x,y,z); GLB con 6 draws (`SC_Body` + 2 orugas + 2 puertas + pala; la escena añade 3 bulbos emisivos → 9), UV continuo en orugas (`SC_Track_L/R`) para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift`; `DriverEye` en (−0,42, 1,75, −0,30) con 0,353 m de despeje y cámara `near = 0,12`; audio en bus `Snowcat` a −18 dB; artefacto definitivo: GLB modificado + `Untitled.blend` + texturas `SC_*` (ver `snowcatspec.md`) |
 
 ## 6. Fichas de modelos pendientes (diseño: modelos grandes; ejecución: OpenCode + Blender MCP)
 
@@ -76,7 +76,7 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | ID | Asset | Medidas aprox. (m) | Partes móviles / nodos requeridos | Prioridad |
 |---|---|---|---|---|
 | `A-01` | **Base modular (Voladizo + Garaje + Pilares)** | Ala mando ~18×12×4,5 m (a y=4,5 m); garaje ~10×12×4 m abajo; pasillo ancho 3 m | Ventanal panorámico inclinado 3 paños, portón enrollable animado del garaje, puertas interiores, plataforma de entregas | **Alta (tras validar bloqueo en Godot)** |
-| `A-02` | **Snowcat de orugas** *(modelado → §5)* | ~4,2 × 2,4 × 2,5 m | Orugas izq/der, faros delanteros (luz cálida), puerta cabina, caja/portaequipajes trasero para cajas/discos | **Alta (Hito mapa/vehículo)** |
+| `A-02` | **Snowcat de orugas** *(integrado → §5)* | 2,45 × 2,59 × 4,25 m (x,y,z) | Orugas izq/der, faros delanteros (luz cálida), puertas, pala, 10 ruedas, `DriverEye`, caja/portaequipajes trasero; animaciones `door_open_L`, `door_open_R`, `plow_lift` | **Alta (Hito mapa/vehículo)** |
 | `A-03` | **Impresora Matricial de Consola** | ~0,75 × 0,55 × 0,45 m (sobre mesa/módulo derecho) | Tira de papel continuo saliendo (`paper_feed`), LED de estado, botón de corte/recoger hoja | **Alta (cierre sala señales)** |
 | `A-04` | **Consola de Reproducción (Playback)** | ~1,30 × 1,40 × 0,95 m | Pantalla CRT/espectro (`SubViewport`), dial de volumen/scrub, botón play/stop/guardar, ranura de disco | **Alta (cierre sala señales)** |
 | `A-05` | **Mobiliario cálido Sala de Mando** | Mesa 2,2×1,1×0,78 m; lámpara; alfombra 3,5×2,5 m; sillas | Lámpara orientable con foco cálido real | Media |
@@ -85,9 +85,12 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | `A-08` | **Pinos nevados y rocas alpinas (kit)** | Pinos 8–16 m; rocas 1–4 m | Estáticos en `MultiMesh` + LOD1/LOD2 | Media |
 | `A-09` | **Racks de servidores y Transformadores** | Rack 0,8×2,1×0,9 m; Transformador 3,2×2,6×2,4 m | Puerta/panel frontal, LEDs verde/rojo, palanca de reparación | Media |
 
+**Ficha A-02 (cerrada):** bbox local medido 2,45 × 2,59 × 4,25 m (x,y,z, objetivo 2,4 × 2,5 × 4,2 ±0,25/0,25/0,35), 12.168 tris y 6 draws en el GLB. `DriverEye` es un `Empty` en `(-0,42, 1,75, -0,30)` con 0,353 m de despeje a cualquier malla opaca; el rig de la cámara de cabina queda anclado a ese punto con `near = 0,12`. Materiales PBR `SC_Body` (atlas albedo/roughness/metallic de 512 px con pintura, acero, interior, cristal, faro y baliza) y `SC_Track_L` / `SC_Track_R` (textura de banda continua para scroll de UV). El cristal es una franja del atlas `SC_Body`, no un material aparte, para no superar los 6 draws. Pivotes reales: `Door_L/R`, `Plow_Blade`, `Track_L/R`, `Wheel_L_01..05`, `Wheel_R_01..05`, `Cargo_Bed`, `Beacon`, `Headlight_L/R`. Animaciones de un canal cada una: `door_open_L`, `door_open_R`, `plow_lift`. Presupuesto global medido por `tests/smoke.gd` tras el rediseño: 152.006 triángulos visibles y 235 draws (límite `< 600k` / `< 1000`).
+
 > Nota: la elevación del ala de mando / Sala de Control de Señales (y=4,5 frente a y=6,0) se documenta en `PILOT_SIGNAL_WING.md`; las cotas de esta tabla se conservan sin cambios.
 
 ## 7. Audio
 
 - Todo el audio es original o sintetizado (sin assets del juego original ni WAV literales de `blender/sounds/` que contienen nombres de VotV).
 - Capas clave: viento alpino, nieve bajo pasos, motor diésel y orugas del snowcat, zumbido de transformadores, impresora matricial, relés mecánicos, estática y voz/anomalías sutiles.
+- **Snowcat (rediseño 2026-11-29):** bus `Snowcat` creado en runtime a **−18 dB** con limitador; player procedural a **−6 dB**, `max_db = 0`, `unit_size = 5 m`, muestras recortadas a **±0,6** y sin archivos de audio externos. Motor por capas (rumble 28–70 Hz, gruñido 70–180 Hz, orugas 300–3000 Hz) con inercia de régimen de 0,4 s y fase distinta en reversa; eventos discretos `start`, `stop`, `door`, `plow`, `brake` e `impact` con envolvente de 0,05 s (impacto > 1200 N·s, debounce de 0,25 s). Parámetros verificados en headless; la mezcla por escucha sigue pendiente de una sesión con renderizador real.

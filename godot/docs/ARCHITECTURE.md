@@ -287,7 +287,7 @@ Medido (2026-11-21, sala `signal` con ventanal): **244 draw calls / 52266 trián
 (límites 1000 / 600000). El cristal, los marcos, el fondo frío y los nueve detalles van en los batches
 `glass`, `cold` y `light`, sin mallas sueltas nuevas.
 
-Las mediciones con fecha de arriba son históricas; la serie actual y completa está en `PILOT_SIGNAL_WING.md` y `SNOWCAT_INTEGRATION.md` (250 draw calls / 141.790 triángulos visibles).
+Las mediciones con fecha de arriba son históricas; la serie final del rediseño está en `PILOT_SIGNAL_WING.md`, `SNOWCAT_INTEGRATION.md` y `ASSETS.md` §5 (235 draw calls / 152.006 triángulos visibles).
 
 Regla: la geometría fija de una máquina se construye dentro de `MachineMesh.begin_batch(parent)` y
 `end_batch(parent)`. Las piezas que animan un pivote no entran en el lote.

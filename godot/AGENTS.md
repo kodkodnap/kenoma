@@ -34,7 +34,7 @@ Antes de tocar `godot/`, cargar siempre la skill que corresponda: además de la 
 
 ## Estado actual del código
 
-- **Construido y verificado (384 checks en `tests/smoke.gd`):**
+- **Construido y verificado (477 checks en `tests/smoke.gd`):**
   - Jugador (`4/8/1,5 m/s`, stamina, linterna), interacción física (`Interactable`, `Grabbable`, `Inventory`, diales angulares `RotaryKnob`, `DiskMedia`/`DiskDock`).
   - Energía pura (`PowerSystem`, 3 transformadores, breaker de 5 circuitos).
   - Señales puras (`SignalSystem`, catálogo JSON) + consolas físicas de Coordinates, Descargas y Procesado (falta Playback físico, Impresora Matricial y quitar overlay).
