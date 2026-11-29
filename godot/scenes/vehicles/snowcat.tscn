@@ -1,0 +1,300 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/snowcat.gd" id="1_snowcat"]
+[ext_resource type="Script" path="res://scripts/interaction/interactable.gd" id="2_interactable"]
+[ext_resource type="Script" path="res://scripts/audio/snowcat_audio.gd" id="3_audio"]
+
+[sub_resource type="BoxShape3D" id="BoxShape_hull"]
+size = Vector3(2.3, 0.9, 4.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape_cargo"]
+size = Vector3(1.7, 0.7, 1.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape_cab"]
+size = Vector3(2.6, 2.2, 2.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_chassis"]
+size = Vector3(2.3, 0.85, 4.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_track"]
+size = Vector3(0.62, 0.62, 5.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wheel"]
+size = Vector3(0.16, 0.72, 0.72)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cab"]
+size = Vector3(2.2, 1.4, 2.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_windshield"]
+size = Vector3(2.0, 0.8, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_door"]
+size = Vector3(0.08, 1.1, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_plow"]
+size = Vector3(3.0, 0.9, 0.16)
+
+[sub_resource type="SphereMesh" id="SphereMesh_beacon"]
+radius = 0.12
+height = 0.24
+radial_segments = 12
+rings = 6
+
+[sub_resource type="BoxMesh" id="BoxMesh_bulb"]
+size = Vector3(0.28, 0.18, 0.06)
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark"]
+albedo_color = Color(0.09, 0.1, 0.11, 1)
+metallic = 0.65
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_snowcat"]
+albedo_color = Color(0.78, 0.45, 0.08, 1)
+metallic = 0.35
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="Mat_track_l"]
+albedo_color = Color(0.05, 0.05, 0.055, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_track_r"]
+albedo_color = Color(0.05, 0.05, 0.055, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_glass"]
+albedo_color = Color(0.12, 0.3, 0.36, 0.5)
+metallic = 0.1
+roughness = 0.2
+transparency = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_light"]
+albedo_color = Color(1, 0.86, 0.62, 1)
+emission_enabled = true
+emission = Color(1, 0.78, 0.45, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_beacon"]
+albedo_color = Color(0.9, 0.45, 0.05, 1)
+emission_enabled = true
+emission = Color(1, 0.5, 0.05, 1)
+emission_energy_multiplier = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_warning"]
+albedo_color = Color(0.85, 0.7, 0.1, 1)
+metallic = 0.3
+roughness = 0.6
+
+[node name="Snowcat" type="RigidBody3D"]
+mass = 1200.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, -0.4, 0)
+linear_damp = 0.05
+angular_damp = 2.5
+continuous_cd = true
+script = ExtResource("1_snowcat")
+
+[node name="BodyCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.95, 0)
+shape = SubResource("BoxShape_hull")
+
+[node name="Suspension" type="Node3D" parent="."]
+
+[node name="Ray_FL" type="RayCast3D" parent="Suspension"]
+position = Vector3(-1.05, 0.6, -1.75)
+target_position = Vector3(0, -1.55, 0)
+collision_mask = 1
+
+[node name="Ray_FR" type="RayCast3D" parent="Suspension"]
+position = Vector3(1.05, 0.6, -1.75)
+target_position = Vector3(0, -1.55, 0)
+collision_mask = 1
+
+[node name="Ray_ML" type="RayCast3D" parent="Suspension"]
+position = Vector3(-1.05, 0.6, 0)
+target_position = Vector3(0, -1.55, 0)
+collision_mask = 1
+
+[node name="Ray_MR" type="RayCast3D" parent="Suspension"]
+position = Vector3(1.05, 0.6, 0)
+target_position = Vector3(0, -1.55, 0)
+collision_mask = 1
+
+[node name="Ray_RL" type="RayCast3D" parent="Suspension"]
+position = Vector3(-1.05, 0.6, 1.75)
+target_position = Vector3(0, -1.55, 0)
+collision_mask = 1
+
+[node name="Ray_RR" type="RayCast3D" parent="Suspension"]
+position = Vector3(1.05, 0.6, 1.75)
+target_position = Vector3(0, -1.55, 0)
+collision_mask = 1
+
+[node name="Cargo_Bed" type="Area3D" parent="."]
+position = Vector3(0, 1.5, 1.5)
+collision_layer = 0
+collision_mask = 4
+
+[node name="Collision" type="CollisionShape3D" parent="Cargo_Bed"]
+shape = SubResource("BoxShape_cargo")
+
+[node name="ModelRoot" type="Node3D" parent="."]
+
+[node name="Fallback" type="Node3D" parent="."]
+
+[node name="Chassis" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(0, 0.95, 0)
+mesh = SubResource("BoxMesh_chassis")
+material_override = SubResource("Mat_dark")
+
+[node name="Track_L" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(-1.05, 0, 0)
+mesh = SubResource("BoxMesh_track")
+material_override = SubResource("Mat_track_l")
+
+[node name="Track_R" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(1.05, 0, 0)
+mesh = SubResource("BoxMesh_track")
+material_override = SubResource("Mat_track_r")
+
+[node name="Wheel_L_01" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(-1.42, 0, -2)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_L_02" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(-1.42, 0, -1)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_L_03" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(-1.42, 0, 0)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_L_04" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(-1.42, 0, 1)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_L_05" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(-1.42, 0, 2)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_R_01" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(1.42, 0, -2)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_R_02" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(1.42, 0, -1)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_R_03" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(1.42, 0, 0)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_R_04" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(1.42, 0, 1)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Wheel_R_05" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(1.42, 0, 2)
+mesh = SubResource("BoxMesh_wheel")
+material_override = SubResource("Mat_dark")
+
+[node name="Cab" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(0, 1.85, -0.85)
+mesh = SubResource("BoxMesh_cab")
+material_override = SubResource("Mat_snowcat")
+
+[node name="Windshield" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(0, 2.15, -1.93)
+mesh = SubResource("BoxMesh_windshield")
+material_override = SubResource("Mat_glass")
+
+[node name="Door_L" type="Node3D" parent="Fallback"]
+position = Vector3(-1.12, 1.75, -1)
+
+[node name="Panel" type="MeshInstance3D" parent="Fallback/Door_L"]
+position = Vector3(0, 0, 0.42)
+mesh = SubResource("BoxMesh_door")
+material_override = SubResource("Mat_snowcat")
+
+[node name="Door_R" type="Node3D" parent="Fallback"]
+position = Vector3(1.12, 1.75, -1)
+
+[node name="Panel" type="MeshInstance3D" parent="Fallback/Door_R"]
+position = Vector3(0, 0, 0.42)
+mesh = SubResource("BoxMesh_door")
+material_override = SubResource("Mat_snowcat")
+
+[node name="Plow_Blade" type="MeshInstance3D" parent="Fallback"]
+position = Vector3(0, 0.32, -2.78)
+mesh = SubResource("BoxMesh_plow")
+material_override = SubResource("Mat_warning")
+
+[node name="Headlights" type="Node3D" parent="."]
+
+[node name="Bulb_L" type="MeshInstance3D" parent="Headlights"]
+position = Vector3(-0.82, 1.3, -2.08)
+mesh = SubResource("BoxMesh_bulb")
+material_override = SubResource("Mat_light")
+
+[node name="Bulb_R" type="MeshInstance3D" parent="Headlights"]
+position = Vector3(0.82, 1.3, -2.08)
+mesh = SubResource("BoxMesh_bulb")
+material_override = SubResource("Mat_light")
+
+[node name="SpotLight_L" type="SpotLight3D" parent="Headlights"]
+position = Vector3(-0.82, 1.3, -2.1)
+light_color = Color(1, 0.86, 0.62, 1)
+light_energy = 12.0
+spot_range = 55.0
+spot_angle = 32.0
+spot_angle_attenuation = 0.7
+shadow_enabled = false
+
+[node name="SpotLight_R" type="SpotLight3D" parent="Headlights"]
+position = Vector3(0.82, 1.3, -2.1)
+light_color = Color(1, 0.86, 0.62, 1)
+light_energy = 12.0
+spot_range = 55.0
+spot_angle = 32.0
+spot_angle_attenuation = 0.7
+shadow_enabled = false
+
+[node name="Beacon" type="Node3D" parent="."]
+position = Vector3(0, 2.75, -0.2)
+
+[node name="Beacon_Bulb" type="MeshInstance3D" parent="Beacon"]
+mesh = SubResource("SphereMesh_beacon")
+material_override = SubResource("Mat_beacon")
+
+[node name="Light" type="OmniLight3D" parent="Beacon"]
+light_color = Color(1, 0.48, 0.06, 1)
+light_energy = 0.15
+omni_range = 18.0
+shadow_enabled = false
+
+[node name="CabCameraRig" type="Node3D" parent="."]
+position = Vector3(-0.45, 2.05, -0.35)
+
+[node name="Camera3D" type="Camera3D" parent="CabCameraRig"]
+current = false
+fov = 74.0
+near = 0.05
+
+[node name="CabInteractable" type="Area3D" parent="."]
+position = Vector3(-1.5, 1.55, -0.9)
+script = ExtResource("2_interactable")
+prompt = "Conducir Snowcat"
+
+[node name="Collision" type="CollisionShape3D" parent="CabInteractable"]
+shape = SubResource("BoxShape_cab")
+
+[node name="SnowcatAudio" type="Node3D" parent="."]
+script = ExtResource("3_audio")

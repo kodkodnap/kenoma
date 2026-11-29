@@ -1,10 +1,10 @@
 class_name TerrainMap
 extends RefCounted
-## Topografía determinista del valle alpino de Kenoma (2.2 km x 2.2 km).
+## Topografía determinista del valle alpino de Kenoma (dominio nominal 2.4 km, valle norte extendido).
 ## Relieve multifractal con crestas rocosas, lomas continuas, micro-dunas de nieve,
 ## cauce helado y pistas apisonadas para el Snowcat.
 
-const WORLD_HALF_SIZE := 1088.0
+const WORLD_HALF_SIZE := 2400.0
 const PEAK_CENTER := Vector2(52.0, -335.0)
 const CRAG_CENTER := Vector2(-205.0, -295.0)
 const RADIO_TOWER_POS := Vector2(390.0, -150.0)
@@ -14,6 +14,9 @@ static var _noise_ridge: FastNoiseLite
 static var _noise_hills: FastNoiseLite
 static var _noise_gully: FastNoiseLite
 static var _noise_drift: FastNoiseLite
+static var _noise_hills_wide: FastNoiseLite
+static var _noise_gully_wide: FastNoiseLite
+static var _noise_ridge_wide: FastNoiseLite
 static var _cached_pads: Array = []
 
 
@@ -36,12 +39,35 @@ static func _ensure_noise() -> void:
 	_noise_hills.fractal_octaves = 4
 	_noise_hills.frequency = 0.0052
 
+	_noise_hills_wide = FastNoiseLite.new()
+	_noise_hills_wide.seed = 19830711
+	_noise_hills_wide.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise_hills_wide.fractal_type = FastNoiseLite.FRACTAL_FBM
+	_noise_hills_wide.fractal_octaves = 4
+	_noise_hills_wide.frequency = 0.0036
+
+	_noise_ridge_wide = FastNoiseLite.new()
+	_noise_ridge_wide.seed = 19830419
+	_noise_ridge_wide.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise_ridge_wide.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_noise_ridge_wide.fractal_octaves = 4
+	_noise_ridge_wide.fractal_lacunarity = 2.05
+	_noise_ridge_wide.fractal_gain = 0.52
+	_noise_ridge_wide.frequency = 0.0012
+
 	_noise_gully = FastNoiseLite.new()
 	_noise_gully.seed = 19831203
 	_noise_gully.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise_gully.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	_noise_gully.fractal_octaves = 3
 	_noise_gully.frequency = 0.0145
+
+	_noise_gully_wide = FastNoiseLite.new()
+	_noise_gully_wide.seed = 19831203
+	_noise_gully_wide.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise_gully_wide.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_noise_gully_wide.fractal_octaves = 3
+	_noise_gully_wide.frequency = 0.0085
 
 	_noise_drift = FastNoiseLite.new()
 	_noise_drift.seed = 19830907
@@ -65,19 +91,47 @@ static func height_at(x: float, z: float) -> float:
 
 	var near_relief := _smoothstep(24.0, 110.0, dist_base)
 	var mid_relief := _smoothstep(55.0, 240.0, dist_base)
+	# Fuera del claro se ensancha el relieve; dentro de 250 m la altura no varía.
+	var wide_t := _smoothstep(250.0, 480.0, dist_base)
+	var hills_wide := hills_val
+	var gully_wide := gully_val
+	var ridge_wide := ridge_val
+	if wide_t > 0.0:
+		hills_wide = _noise_hills_wide.get_noise_2d(x, z)
+		gully_wide = clampf(_noise_gully_wide.get_noise_2d(x, z), 0.0, 1.0)
+		ridge_wide = clampf(_noise_ridge_wide.get_noise_2d(x, z), 0.0, 1.0)
+	var hills_amp := lerpf(26.0, 20.0, wide_t)
+	var gully_amp := lerpf(11.5, 6.5, wide_t)
+	var gully_exp := lerpf(1.35, 1.08, wide_t)
+	var ridge_amp := lerpf(44.0, 32.0, wide_t)
+	var ridge_exp := lerpf(1.45, 1.10, wide_t)
 
 	var valley := drift_val * lerpf(0.7, 3.2, near_relief)
-	valley += hills_val * lerpf(3.4, 26.0, near_relief)
-	valley += pow(gully_val, 1.35) * lerpf(1.2, 11.5, near_relief)
-	valley += pow(ridge_val, 1.45) * 44.0 * mid_relief
+	valley += lerpf(hills_val, hills_wide, wide_t) * lerpf(3.4, hills_amp, near_relief)
+	valley += pow(lerpf(gully_val, gully_wide, wide_t), gully_exp) * lerpf(1.2, gully_amp, near_relief)
+	valley += pow(lerpf(ridge_val, ridge_wide, wide_t), ridge_exp) * ridge_amp * mid_relief
 
 	# Depresión suave del claro inmediato al norte frente al voladizo para abrir vista al valle.
 	var clearing_t := 1.0 - _smoothstep(42.0, 138.0, p.distance_to(Vector2(0.0, -74.0)))
 	valley -= clearing_t * 3.4
 
 	# 2. Cordón alpino en anfiteatro (crestas grandes visibles desde la estación, 60..220 m).
-	var rim_t := clampf((dist_base - 250.0) / 560.0, 0.0, 1.45)
-	var alpine_wall := pow(rim_t, 1.55) * (75.0 + 135.0 * pow(ridge_val, 1.15))
+	# Tres gargantas radiales (norte al ventanal, flancos este y oeste) dejan bajar el terreno
+	# hacia el horizonte: sin ellas el cordón continuo lee como un cráter cerrado.
+	var radial := p - Vector2(6.0, -14.0)
+	var gap := 0.0
+	if radial.length_squared() > 250.0 * 250.0:
+		var dir := radial.normalized()
+		gap = maxf(_gorge_t(dir, Vector2(0.0, -1.0), 0.88),
+			maxf(_gorge_t(dir, Vector2(0.97, -0.24), 0.92),
+				_gorge_t(dir, Vector2(-0.95, -0.31), 0.92)))
+	# El cordón se abre en las gargantas: muro a 1.8 km y valle jugable hasta ~2.2 km.
+	var rim_start := lerpf(250.0, 1800.0, gap)
+	var rim_span := lerpf(560.0, 700.0, gap)
+	var rim_t := clampf((dist_base - rim_start) / rim_span, 0.0, 1.45)
+	var wall_hills := clampf(lerpf(hills_val, hills_wide, wide_t) * 0.5 + 0.5, 0.0, 1.0)
+	var alpine_wall := pow(rim_t, 1.35) * (75.0 + 90.0 * pow(wall_hills, 0.9))
+	alpine_wall *= 1.0 - 0.92 * gap
 	valley += alpine_wall
 
 	# 3. Macizo trasero y flanco oeste abrazando la estación de forma orgánica (sin cajas cuadradas).
@@ -264,4 +318,10 @@ static func _box_distance(p: Vector2, bmin: Vector2, bmax: Vector2) -> float:
 
 static func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 	var t := clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+## Apertura suave [0..1] de una garganta: cos_half define su semiancho angular.
+static func _gorge_t(dir: Vector2, axis: Vector2, cos_half: float) -> float:
+	var t := clampf((dir.dot(axis) - cos_half) / (1.0 - cos_half), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)

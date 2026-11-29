@@ -1,6 +1,6 @@
 class_name TerrainBuilder
 extends Node3D
-## Construye la malla esculpida del valle de Kenoma en 3 anillos (4 m / 12 m / 32 m)
+## Construye la malla esculpida del valle de Kenoma en 4 anillos (4 m / 12 m / 32 m / 48 m)
 ## con shader triplanar PBR de nieve esculpida, granito estratificado, hielo y pistas.
 
 const TERRAIN_SHADER_CODE := """
@@ -122,6 +122,18 @@ func _ready() -> void:
 	_build_ring("Mid", -528.0, 528.0, 12.0, 132.0, -0.14, collision_faces, false, false)
 	# Cordón montañoso perimetral hasta 1.1 km de radio (32 m).
 	_build_ring("Outer", -1088.0, 1088.0, 32.0, 480.0, -0.45, collision_faces, false, false)
+	# Valle norte hasta 2.4 km: paso 48 m (~3.7k tris) y solape hundido sobre el cordón.
+	var far_mesh := _build_quad_mesh(-1344.0, 1344.0, -2400.0, 0.0, 48.0,
+			1056.0, -0.5, collision_faces, false)
+	if far_mesh != null:
+		var far_inst := MeshInstance3D.new()
+		far_inst.name = "Terrain_Far"
+		far_inst.mesh = far_mesh
+		far_inst.material_override = _terrain_material
+		far_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(far_inst)
+	# Cordilleras lejanas: macizos aislados, sin colisión ni sombras proyectadas.
+	_build_far_ranges()
 
 	if not collision_faces.is_empty():
 		var shape := ConcavePolygonShape3D.new()
@@ -130,6 +142,96 @@ func _ready() -> void:
 		col.name = "TerrainShape"
 		col.shape = shape
 		_collision.add_child(col)
+
+
+func _build_far_ranges() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 481923
+	var segments := 48
+	var rows := 8
+	var positions := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var rock_col := Color(0.10, 0.15, 0.22, 1.0)
+	var snow_col := Color(0.68, 0.78, 0.92, 1.0)
+
+	for m in 6:
+		var angle := TAU * (float(m) + 0.18 + rng.randf_range(-0.06, 0.06)) / 6.0
+		var dist := 1400.0 + float(m) * 900.0
+		var top_h := 190.0 + float(m) * 95.0
+		var span := rng.randf_range(0.55, 0.75)
+		var thickness := rng.randf_range(220.0, 320.0)
+		var phase := rng.randf_range(0.0, TAU)
+		var center := Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
+		var tangent := Vector3(-sin(angle), 0.0, cos(angle))
+		var inward := Vector3(-cos(angle), 0.0, -sin(angle))
+		var base_index := positions.size()
+		var stride := segments + 1
+
+		for r in rows + 1:
+			var cross := float(r) / float(rows)
+			var profile := clampf(sin(cross * PI) * 1.5, 0.0, 1.0)
+			for c in stride:
+				var t := float(c) / float(segments)
+				var crest := 0.78 + 0.10 * sin(t * 2.0 + phase) \
+					+ 0.05 * sin(t * 3.0 - phase * 1.7) + rng.randf_range(-0.03, 0.03)
+				var p := center + tangent * ((t - 0.5) * span * dist) \
+					- inward * ((cross - 0.45) * thickness)
+				p.y = -60.0 + (top_h + 60.0) * crest * profile
+				positions.append(p)
+				var norm := (p.y + 60.0) / (top_h + 60.0)
+				colors.append(rock_col.lerp(snow_col, clampf((norm - 0.42) / 0.55, 0.0, 1.0)))
+
+		for r in rows:
+			for c in segments:
+				var a := base_index + r * stride + c
+				var b := a + 1
+				var cc := a + stride
+				var dd := cc + 1
+				indices.append(a)
+				indices.append(cc)
+				indices.append(b)
+				indices.append(b)
+				indices.append(cc)
+				indices.append(dd)
+
+	# Cara visible hacia el valle: Godot usa devanado horario, la normal es -cross.
+	var normals := PackedVector3Array()
+	normals.resize(positions.size())
+	var i := 0
+	while i < indices.size():
+		var ia := indices[i]
+		var ib := indices[i + 1]
+		var ic := indices[i + 2]
+		var pa: Vector3 = positions[ia]
+		var pb: Vector3 = positions[ib]
+		var pc: Vector3 = positions[ic]
+		var n := -((pb - pa).cross(pc - pa))
+		normals[ia] = normals[ia] + n
+		normals[ib] = normals[ib] + n
+		normals[ic] = normals[ic] + n
+		i += 3
+	for k in normals.size():
+		normals[k] = normals[k].normalized()
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	var inst := MeshInstance3D.new()
+	inst.name = "FarRanges"
+	inst.mesh = mesh
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
 
 
 func _make_material() -> ShaderMaterial:
