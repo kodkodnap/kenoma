@@ -1499,7 +1499,7 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	var floor_body := StaticBody3D.new()
 	var floor_shape := CollisionShape3D.new()
 	var floor_box := BoxShape3D.new()
-	floor_box.size = Vector3(80.0, 1.0, 80.0)
+	floor_box.size = Vector3(400.0, 1.0, 400.0)
 	floor_shape.shape = floor_box
 	floor_body.position.y = -0.5
 	floor_body.add_child(floor_shape)
@@ -1515,6 +1515,10 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_check(model != null and model.scene_file_path == Snowcat.MODEL_PATH and not vehicle.fallback.visible,
 		"Snowcat carga snowcat.glb y oculta el fallback", failures)
 	_check_model_shape(vehicle, failures)
+	var track_l := model.find_child("Track_L", true, false) as MeshInstance3D if model != null else null
+	var track_material := track_l.get_active_material(0) as StandardMaterial3D if track_l != null else null
+	_check(track_material != null, "Track_L del GLB expone su material real", failures)
+	var uv_start: float = track_material.uv1_offset.x if track_material != null else 0.0
 	var visible_budget := _count_budget(vehicle)
 	vehicle.fallback.visible = true
 	var fallback_budget := _count_budget(vehicle)
@@ -1535,6 +1539,18 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	for ray: RayCast3D in vehicle.suspension.get_children():
 		_check(ray.is_colliding() and ray.get_collider() == floor_body,
 			"la suspensión detecta el suelo: " + ray.name, failures)
+	var ray_nodes := vehicle.suspension.get_children()
+	var ray_masks: Array[int] = []
+	for node in ray_nodes:
+		ray_masks.append((node as RayCast3D).collision_mask)
+	for i in 4:
+		(ray_nodes[i] as RayCast3D).collision_mask = 0
+	await physics_frame
+	_check(not vehicle.grounded, "grounded exige al menos 3 contactos", failures)
+	for i in ray_nodes.size():
+		(ray_nodes[i] as RayCast3D).collision_mask = ray_masks[i]
+	await physics_frame
+	_check(vehicle.grounded, "grounded se restaura con los 6 rayos", failures)
 	# Task B: entrada validada por DoorPoint y línea de visión despejada.
 	var door_point := vehicle.find_child("DoorPoint", true, false) as Node3D
 	_check(door_point != null, "Snowcat expone el marcador DoorPoint", failures)
@@ -1602,6 +1618,13 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	Input.action_press("move_forward")
 	for i in 120:
 		await physics_frame
+	_check(_number(vehicle, &"debug_traction_calls", -1.0) == 1.0,
+		"la tracción se aplica una sola vez por tick", failures)
+	_check(_number(vehicle, &"debug_total_spring", 0.0) > 0.0,
+		"la suspensión acumula su fuerza de resorte", failures)
+	if track_material != null:
+		_check(not is_equal_approx(track_material.uv1_offset.x, uv_start),
+			"el material real de Track_L desplaza su UV al acelerar", failures)
 	Input.action_release("move_forward")
 	_check(start.z - vehicle.global_position.z > 2.0 and vehicle.linear_velocity.length() > 1.0
 		and vehicle.global_position.y > 0.0 and vehicle.grounded,
@@ -1610,6 +1633,19 @@ func _test_snowcat(failures: Array[String]) -> bool:
 		_check(bool(audio.get("_engine_on")) and is_equal_approx(float(audio.get("_throttle")), 1.0)
 			and float(audio.get("_speed_mps")) > 1.0 and bool(audio.get("_grounded")),
 			"el audio recibe conductor, acelerador, velocidad y contacto reales", failures)
+	# Task C: frenos con conductor y límite suave de velocidad.
+	Input.action_press("move_forward")
+	for i in 90:
+		await physics_frame
+	Input.action_release("move_forward")
+	var brake_start := vehicle.linear_velocity.length()
+	_check(brake_start > 5.0, "el snowcat supera 5 m/s antes de frenar (%.2f)" % brake_start, failures)
+	Input.action_press("jump")
+	for i in 40:
+		await physics_frame
+	Input.action_release("jump")
+	_check(vehicle.linear_velocity.length() < brake_start * 0.4,
+		"el freno reduce la velocidad al menos un 60 %", failures)
 	# Task B: un segundo operador no arrebata la cabina al conductor.
 	var operator2 := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
 	arena.add_child(operator2)
@@ -1644,7 +1680,109 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_release_actions()
 	arena.queue_free()
 	await process_frame
+	await _test_snowcat_slope(failures)
+	await _test_snowcat_top_speed(failures)
 	return true
+
+
+func _seat_test_driver(vehicle: Snowcat, operator: Player) -> void:
+	# Asiento directo para pruebas de física: no hay singleton ni Player global.
+	operator.set_physics_process(false)
+	operator.set_process(false)
+	operator.set_process_input(false)
+	operator.set_process_unhandled_input(false)
+	operator.collision.disabled = true
+	operator.visible = false
+	vehicle.driver = operator
+	vehicle._apply_driver_state(true)
+
+
+func _test_snowcat_slope(failures: Array[String]) -> void:
+	_release_actions()
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var slope := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(80.0, 1.0, 80.0)
+	shape.shape = box
+	slope.add_child(shape)
+	slope.position.y = -0.5
+	slope.rotation.x = deg_to_rad(15.0)
+	arena.add_child(slope)
+	var vehicle := (load("res://scenes/vehicles/snowcat.tscn") as PackedScene).instantiate() as Snowcat
+	vehicle.position = Vector3(0.0, -0.5, 4.0)
+	vehicle.rotation.x = deg_to_rad(15.0)
+	arena.add_child(vehicle)
+	var operator := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	arena.add_child(operator)
+	await process_frame
+	_seat_test_driver(vehicle, operator)
+	var start := vehicle.global_position
+	Input.action_press("move_forward")
+	var grounded_frames := 0
+	var max_bounce := 0.0
+	for i in 120:
+		await physics_frame
+		if vehicle.grounded:
+			grounded_frames += 1
+		max_bounce = maxf(max_bounce, absf(vehicle.linear_velocity.y))
+	Input.action_release("move_forward")
+	_check(vehicle.global_position.z < start.z - 1.5,
+		"el snowcat avanza cuesta arriba", failures)
+	_check(vehicle.global_position.y > start.y + 0.3,
+		"el snowcat gana altura sobre la pendiente", failures)
+	_check(grounded_frames >= 80,
+		"la suspensión mantiene contacto en la pendiente (%d/120)" % grounded_frames, failures)
+	_check(max_bounce < 1.5, "la pendiente no rebota (%.2f m/s)" % max_bounce, failures)
+	vehicle.driver = null
+	_release_actions()
+	arena.queue_free()
+	await process_frame
+
+
+func _test_snowcat_top_speed(failures: Array[String]) -> void:
+	_release_actions()
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(600.0, 1.0, 600.0)
+	shape.shape = box
+	floor_body.add_child(shape)
+	floor_body.position.y = -0.5
+	arena.add_child(floor_body)
+	var vehicle := (load("res://scenes/vehicles/snowcat.tscn") as PackedScene).instantiate() as Snowcat
+	vehicle.position = Vector3(0.0, 0.5, 0.0)
+	arena.add_child(vehicle)
+	var operator := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	arena.add_child(operator)
+	await process_frame
+	_seat_test_driver(vehicle, operator)
+	for i in 60:
+		await physics_frame
+	Input.action_press("move_forward")
+	var previous := 0.0
+	var peak := 0.0
+	var max_step := 0.0
+	for i in 300:
+		await physics_frame
+		var speed := vehicle.linear_velocity.length()
+		peak = maxf(peak, speed)
+		max_step = maxf(max_step, absf(speed - previous))
+		previous = speed
+	Input.action_release("move_forward")
+	_check(peak <= vehicle.max_speed + 1.5,
+		"la velocidad no excede el límite (%.2f m/s)" % peak, failures)
+	_check(max_step < 0.4,
+		"el límite no recorta de golpe (%.3f m/s por frame)" % max_step, failures)
+	vehicle.driver = null
+	_release_actions()
+	arena.queue_free()
+	await process_frame
 
 
 func _align_signal(system: SignalSystem, def: SignalDef) -> void:

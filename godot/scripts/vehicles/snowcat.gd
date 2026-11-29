@@ -10,6 +10,7 @@ signal plow_changed(raised: bool)
 const MODEL_PATH := "res://assets/models/snowcat.glb"
 const ITEM_LAYER := 4
 const WHEEL_RADIUS := 0.34
+const SPEED_DRAG := 12000.0
 
 @export var engine_force: float = 9000.0
 @export var reverse_force: float = 4200.0
@@ -24,8 +25,8 @@ const WHEEL_RADIUS := 0.34
 @export var lateral_grip: float = 5200.0
 @export var deep_snow_traction: float = 0.55
 @export var packed_traction: float = 1.0
-@export var brake_force: float = 700.0
-@export var brake_torque: float = 400.0
+@export var brake_force: float = 2400.0
+@export var brake_torque: float = 1200.0
 @export var cargo_grip: float = 3.5
 @export var look_sensitivity: float = 0.0022
 @export var look_limit: float = 0.6
@@ -40,6 +41,8 @@ var speed_left: float = 0.0
 var speed_right: float = 0.0
 var grounded: bool = false
 var debug_eye_clearance: float = 0.0
+var debug_traction_calls: int = 0
+var debug_total_spring: float = 0.0
 
 @onready var suspension: Node3D = $Suspension
 @onready var cab_camera_rig: Node3D = $CabCameraRig
@@ -250,14 +253,23 @@ func _steer_axis() -> float:
 # ---------------------------------------------------------------- física
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	debug_traction_calls = 0
 	var forward := -transform.basis.z
 	var right := transform.basis.x
 	var up := transform.basis.y
 	var origin := state.transform.origin
+	var drive := engine_force if throttle > 0.0 else reverse_force
+	var total_spring := 0.0
+	var normal_sum := Vector3.ZERO
+	var left_traction := 0.0
+	var right_traction := 0.0
 	var left_speed := 0.0
 	var left_contacts := 0
 	var right_speed := 0.0
 	var right_contacts := 0
+	var roll_front := 0.0
+	var roll_middle := 0.0
+	var roll_rear := 0.0
 	var grounded_count := 0
 
 	for ray in _rays:
@@ -272,48 +284,81 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var relative := point - origin
 		var point_velocity := state.linear_velocity + state.angular_velocity.cross(relative)
 		var normal_speed := point_velocity.dot(normal)
-		var spring := maxf(0.0, suspension_stiffness * compression - suspension_damping * normal_speed)
+		var damping := suspension_damping if normal_speed < 0.0 else suspension_damping * 0.4
+		var spring := clampf(suspension_stiffness * compression - damping * normal_speed,
+			0.0, suspension_stiffness * 1.2)
 		state.apply_force(normal * spring, relative)
+		total_spring += spring
+		normal_sum += normal
 
 		var side := 1.0 if ray.position.x >= 0.0 else -1.0
-		var track_speed := point_velocity.dot(forward)
+		var road := _track_factor(point.x, point.z)
+		var factor := lerpf(deep_snow_traction, packed_traction, road)
+		var differential := 1.0 + steer * side * steer_differential
+		var side_traction := throttle * drive * factor * differential
+		if braking or driver == null:
+			side_traction = 0.0
+		var roll_side := compression if side < 0.0 else -compression
+		if ray.position.z < -0.75:
+			roll_front += roll_side
+		elif ray.position.z > 0.75:
+			roll_rear += roll_side
+		else:
+			roll_middle += roll_side
 		if side > 0.0:
-			right_speed += track_speed
+			right_traction += side_traction
+			right_speed += point_velocity.dot(forward)
 			right_contacts += 1
 		else:
-			left_speed += track_speed
+			left_traction += side_traction
+			left_speed += point_velocity.dot(forward)
 			left_contacts += 1
 		grounded_count += 1
 
-		var factor := lerpf(deep_snow_traction, packed_traction, _track_factor(global_position.x, global_position.z))
-		var drive := engine_force if throttle > 0.0 else reverse_force
-		var differential := 1.0 + steer * side * steer_differential
-		var traction := throttle * drive * factor * 0.5 * differential
-		if braking:
-			traction = 0.0
-		var lateral := -point_velocity.dot(right) * lateral_grip * 0.5
-		state.apply_force(forward * traction + right * lateral, relative)
-
-	if grounded_count > 0:
-		var forward_speed := state.linear_velocity.dot(forward)
-		var limit := max_speed if throttle >= 0.0 else max_reverse_speed
-		if absf(forward_speed) > limit:
-			var corrected := state.linear_velocity
-			corrected -= forward * (forward_speed - signf(forward_speed) * limit)
-			state.linear_velocity = corrected
-		if absf(steer) > 0.2 and absf(forward_speed) < 1.5 and not braking:
-			state.apply_torque(up * (-steer * pivot_torque))
-	else:
-		state.apply_torque(up * (-steer * pivot_torque * 0.3))
-
-	if driver == null:
-		var horizontal := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
-		state.apply_force(-horizontal * brake_force, Vector3.ZERO)
-		state.apply_torque(-state.angular_velocity * brake_torque)
-
-	grounded = grounded_count > 0
+	debug_total_spring = total_spring
+	grounded = grounded_count >= 3
 	speed_left = left_speed / maxf(1.0, float(left_contacts))
 	speed_right = right_speed / maxf(1.0, float(right_contacts))
+
+	if grounded:
+		var average_normal := (normal_sum / float(grounded_count)).normalized()
+		var slope_forward := (forward - average_normal * forward.dot(average_normal)).normalized()
+		var traction := (left_traction + right_traction) / float(grounded_count)
+		var lateral := -state.linear_velocity.dot(right) * lateral_grip
+		var mu := lerpf(0.55, 1.0, _track_factor(origin.x, origin.z))
+		var drive_force := slope_forward * traction + right * lateral
+		var limit_force := mu * total_spring
+		if drive_force.length() > limit_force:
+			drive_force = drive_force.normalized() * limit_force
+		state.apply_force(drive_force, Vector3.ZERO)
+		if not is_zero_approx(traction):
+			debug_traction_calls = 1
+			var differential_torque := (right_traction - left_traction) * 0.08
+			state.apply_torque(up * (-differential_torque))
+		var roll := roll_front + roll_middle + roll_rear
+		if not is_zero_approx(roll):
+			state.apply_torque(forward * (roll * suspension_stiffness * 0.15))
+
+	var forward_speed := state.linear_velocity.dot(forward)
+	var limit := max_speed if throttle >= 0.0 else max_reverse_speed
+	var excess := maxf(0.0, absf(forward_speed) - limit)
+	if excess > 0.0:
+		state.apply_force(-forward * signf(forward_speed) * excess * SPEED_DRAG, Vector3.ZERO)
+	if absf(forward_speed) > limit + 2.0:
+		# Red de seguridad: el arrastre ya suaviza el límite en condiciones normales.
+		var corrected := state.linear_velocity
+		corrected -= forward * (forward_speed - signf(forward_speed) * (limit + 2.0))
+		state.linear_velocity = corrected
+	if grounded and absf(steer) > 0.2 and absf(forward_speed) < 1.5 and not braking:
+		state.apply_torque(up * (-steer * pivot_torque))
+	elif not grounded:
+		state.apply_torque(up * (-steer * pivot_torque * 0.3))
+
+	if braking or driver == null:
+		var scale := 2.0 if driver == null else 1.0
+		var horizontal := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
+		state.apply_force(-horizontal * brake_force * scale, Vector3.ZERO)
+		state.apply_torque(-state.angular_velocity * brake_torque * scale)
 
 
 func _track_factor(x: float, z: float) -> float:
@@ -461,14 +506,22 @@ func _process(delta: float) -> void:
 			Vector3(_look_pitch, _look_yaw, 0.0), blend)
 
 
+func _active_material(instance: MeshInstance3D) -> StandardMaterial3D:
+	# El GLB expone el material en la superficie del mesh; material_override es del fallback.
+	var material := instance.get_active_material(0) as StandardMaterial3D
+	if material != null:
+		return material
+	return instance.material_override as StandardMaterial3D
+
+
 func _scroll_track(name: String, speed: float, delta: float) -> void:
 	var track := _part(name) as MeshInstance3D
-	if track == null or track.material_override == null:
+	if track == null:
 		return
-	var material := track.material_override as StandardMaterial3D
+	var material := _active_material(track)
 	if material == null:
 		return
-	material.uv_offset.x -= speed * delta * 0.12
+	material.uv1_offset.x -= speed * delta * 0.12
 
 
 func _update_beacon(delta: float) -> void:
@@ -478,7 +531,7 @@ func _update_beacon(delta: float) -> void:
 	var pulse := pow(maxf(0.0, sin(_beacon_phase / 1.4 * TAU)), 6.0)
 	_beacon_light.light_energy = lerpf(0.15, 3.2, pulse)
 	if _beacon_bulb != null:
-		var material := _beacon_bulb.material_override as StandardMaterial3D
+		var material := _active_material(_beacon_bulb)
 		if material != null:
 			material.emission_energy_multiplier = lerpf(0.3, 4.0, pulse)
 
