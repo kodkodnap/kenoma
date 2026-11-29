@@ -215,6 +215,23 @@ func _toggle_flashlight() -> void:
 		flashlight.visible = not flashlight.visible
 
 
+func has_line_of_sight_to(point: Vector3, exclude: Array[Node] = []) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position, point, 1)
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	var excluded: Array[RID] = []
+	for node in exclude:
+		var collider := node as CollisionObject3D
+		if collider != null:
+			excluded.append(collider.get_rid())
+	query.exclude = excluded
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var hit_pos: Vector3 = hit.get("position", camera.global_position)
+	return camera.global_position.distance_to(hit_pos) >= camera.global_position.distance_to(point) - 0.15
+
+
 func _update_focus() -> void:
 	var query := PhysicsRayQueryParameters3D.create(
 		camera.global_position,
@@ -228,6 +245,19 @@ func _update_focus() -> void:
 	var target: Interactable = null
 	if not hit.is_empty():
 		target = hit.get("collider") as Interactable
+	if target != null:
+		var ignored: Array[Node] = [self]
+		var node: Node = target
+		while node != null:
+			var collider := node as CollisionObject3D
+			if collider != null:
+				ignored.append(collider)
+			node = node.get_parent()
+		# Se mira la cara frontal del mando, no su centro: los multipaneles comparten
+		# la colisión gruesa de la base sobre la que están montados.
+		var front := target.global_position + camera.global_basis.z * 0.5
+		if not has_line_of_sight_to(front, ignored):
+			target = null
 
 	if target == current_interactable:
 		return

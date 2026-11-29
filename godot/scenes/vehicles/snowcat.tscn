@@ -5,13 +5,13 @@
 [ext_resource type="Script" path="res://scripts/audio/snowcat_audio.gd" id="3_audio"]
 
 [sub_resource type="BoxShape3D" id="BoxShape_hull"]
-size = Vector3(2.3, 0.9, 4.6)
+size = Vector3(2.2, 0.8, 4.0)
 
 [sub_resource type="BoxShape3D" id="BoxShape_cargo"]
-size = Vector3(1.7, 0.7, 1.6)
+size = Vector3(1.5, 0.6, 1.4)
 
 [sub_resource type="BoxShape3D" id="BoxShape_cab"]
-size = Vector3(2.6, 2.2, 2.4)
+size = Vector3(2.0, 1.8, 1.8)
 
 [sub_resource type="BoxMesh" id="BoxMesh_chassis"]
 size = Vector3(2.3, 0.85, 4.7)
@@ -94,43 +94,43 @@ continuous_cd = true
 script = ExtResource("1_snowcat")
 
 [node name="BodyCollision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.95, 0)
+position = Vector3(0, 0.75, 0)
 shape = SubResource("BoxShape_hull")
 
 [node name="Suspension" type="Node3D" parent="."]
 
 [node name="Ray_FL" type="RayCast3D" parent="Suspension"]
-position = Vector3(-1.05, 0.6, -1.75)
-target_position = Vector3(0, -1.55, 0)
+position = Vector3(-0.95, 0.55, -1.5)
+target_position = Vector3(0, -1.35, 0)
 collision_mask = 1
 
 [node name="Ray_FR" type="RayCast3D" parent="Suspension"]
-position = Vector3(1.05, 0.6, -1.75)
-target_position = Vector3(0, -1.55, 0)
+position = Vector3(0.95, 0.55, -1.5)
+target_position = Vector3(0, -1.35, 0)
 collision_mask = 1
 
 [node name="Ray_ML" type="RayCast3D" parent="Suspension"]
-position = Vector3(-1.05, 0.6, 0)
-target_position = Vector3(0, -1.55, 0)
+position = Vector3(-0.95, 0.55, 0)
+target_position = Vector3(0, -1.35, 0)
 collision_mask = 1
 
 [node name="Ray_MR" type="RayCast3D" parent="Suspension"]
-position = Vector3(1.05, 0.6, 0)
-target_position = Vector3(0, -1.55, 0)
+position = Vector3(0.95, 0.55, 0)
+target_position = Vector3(0, -1.35, 0)
 collision_mask = 1
 
 [node name="Ray_RL" type="RayCast3D" parent="Suspension"]
-position = Vector3(-1.05, 0.6, 1.75)
-target_position = Vector3(0, -1.55, 0)
+position = Vector3(-0.95, 0.55, 1.5)
+target_position = Vector3(0, -1.35, 0)
 collision_mask = 1
 
 [node name="Ray_RR" type="RayCast3D" parent="Suspension"]
-position = Vector3(1.05, 0.6, 1.75)
-target_position = Vector3(0, -1.55, 0)
+position = Vector3(0.95, 0.55, 1.5)
+target_position = Vector3(0, -1.35, 0)
 collision_mask = 1
 
 [node name="Cargo_Bed" type="Area3D" parent="."]
-position = Vector3(0, 1.5, 1.5)
+position = Vector3(0, 1.2, 1.1)
 collision_layer = 0
 collision_mask = 4
 
@@ -281,17 +281,20 @@ omni_range = 18.0
 shadow_enabled = false
 
 [node name="CabCameraRig" type="Node3D" parent="."]
-position = Vector3(-0.45, 2.05, -0.35)
+position = Vector3(-0.42, 1.75, -0.3)
 
 [node name="Camera3D" type="Camera3D" parent="CabCameraRig"]
 current = false
 fov = 74.0
-near = 0.05
+near = 0.12
 
 [node name="CabInteractable" type="Area3D" parent="."]
-position = Vector3(-1.5, 1.55, -0.9)
+position = Vector3(-1.25, 1.3, -0.6)
 script = ExtResource("2_interactable")
 prompt = "Conducir Snowcat"
+
+[node name="DoorPoint" type="Marker3D" parent="."]
+position = Vector3(-1.2, 1.55, -0.35)
 
 [node name="Collision" type="CollisionShape3D" parent="CabInteractable"]
 shape = SubResource("BoxShape_cab")

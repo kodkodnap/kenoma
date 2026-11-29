@@ -1505,7 +1505,43 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	for ray: RayCast3D in vehicle.suspension.get_children():
 		_check(ray.is_colliding() and ray.get_collider() == floor_body,
 			"la suspensión detecta el suelo: " + ray.name, failures)
+	# Task B: entrada validada por DoorPoint y línea de visión despejada.
+	var door_point := vehicle.find_child("DoorPoint", true, false) as Node3D
+	_check(door_point != null, "Snowcat expone el marcador DoorPoint", failures)
+	if door_point != null:
+		operator.global_position = door_point.global_position + Vector3(-1.4, -1.55, 0.0)
+		operator.global_position.y = 0.1
+		await physics_frame
+		_check(bool(vehicle.call("_can_enter", operator)),
+			"el operador junto a la puerta puede entrar", failures)
+		var blocker := StaticBody3D.new()
+		var blocker_shape := CollisionShape3D.new()
+		var blocker_box := BoxShape3D.new()
+		blocker_box.size = Vector3(0.4, 3.0, 1.0)
+		blocker_shape.shape = blocker_box
+		blocker.add_child(blocker_shape)
+		arena.add_child(blocker)
+		blocker.global_position = (operator.camera.global_position + door_point.global_position) * 0.5
+		await physics_frame
+		_check(not bool(vehicle.call("_can_enter", operator)),
+			"una caja entre operador y DoorPoint bloquea la entrada", failures)
+		blocker.queue_free()
+		await process_frame
+		_check(bool(vehicle.call("_can_enter", operator)),
+			"retirar la caja restaura la entrada", failures)
 	vehicle.enter(operator)
+	# Task B: cámara anclada al ojo del conductor.
+	# near se almacena en float32: 0.12 se lee como 0.11999999...
+	_check(vehicle.cab_camera.near >= 0.119, "cámara de cabina con near >= 0,12", failures)
+	var driver_eye := vehicle.find_child("DriverEye", true, false) as Node3D
+	_check(driver_eye != null, "marcador DriverEye disponible", failures)
+	if driver_eye != null:
+		_check(vehicle.cab_camera_rig.global_position.distance_to(driver_eye.global_position) < 0.02,
+			"el rig de cámara queda anclado al ojo al entrar", failures)
+	var clearance := _number(vehicle, &"debug_eye_clearance", 0.0)
+	_check(clearance >= 0.30, "debug_eye_clearance >= 0,30 m (%.3f)" % clearance, failures)
+	_check(is_equal_approx(clearance, _min_eye_clearance(vehicle)),
+		"debug_eye_clearance coincide con el despeje medido del GLB", failures)
 	_check(vehicle.get_driver() == operator and vehicle.is_driving(),
 		"Snowcat acepta al conductor", failures)
 	_check(not operator.visible and operator.collision.disabled
@@ -1544,6 +1580,20 @@ func _test_snowcat(failures: Array[String]) -> bool:
 		_check(bool(audio.get("_engine_on")) and is_equal_approx(float(audio.get("_throttle")), 1.0)
 			and float(audio.get("_speed_mps")) > 1.0 and bool(audio.get("_grounded")),
 			"el audio recibe conductor, acelerador, velocidad y contacto reales", failures)
+	# Task B: un segundo operador no arrebata la cabina al conductor.
+	var operator2 := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	arena.add_child(operator2)
+	if door_point != null:
+		operator2.global_position = door_point.global_position + Vector3(0.0, -1.55, 2.0)
+		operator2.global_position.y = 0.1
+	await process_frame
+	vehicle.enter(operator2)
+	_check(vehicle.get_driver() != operator2 and vehicle.get_driver() == operator,
+		"un segundo operador no desplaza al conductor", failures)
+	_check(not operator2.camera.current,
+		"el segundo operador conserva su cámara apagada", failures)
+	operator2.queue_free()
+	await process_frame
 	vehicle.exit()
 	_check(not vehicle.is_driving() and vehicle.get_driver() == null,
 		"Snowcat libera al conductor", failures)
@@ -1554,6 +1604,8 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_check(operator.camera.current and not vehicle.cab_camera.current
 		and operator.velocity == Vector3.ZERO and vehicle.cab_interactable.enabled,
 		"salir restaura cámara, velocidad e interacción del jugador", failures)
+	_check(absf(operator.global_position.y - 0.05) < 0.06,
+		"salir deja al jugador sobre el suelo plano (y=%.2f)" % operator.global_position.y, failures)
 	for i in 2:
 		await physics_frame
 	if audio != null:

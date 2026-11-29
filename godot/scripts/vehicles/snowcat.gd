@@ -39,6 +39,7 @@ var plow_raised: bool = false
 var speed_left: float = 0.0
 var speed_right: float = 0.0
 var grounded: bool = false
+var debug_eye_clearance: float = 0.0
 
 @onready var suspension: Node3D = $Suspension
 @onready var cab_camera_rig: Node3D = $CabCameraRig
@@ -62,6 +63,9 @@ var _beacon_bulb: MeshInstance3D = null
 var _beacon_phase: float = 0.0
 var _look_yaw: float = 0.0
 var _look_pitch: float = 0.0
+var _driver_eye: Node3D = null
+var _door_point: Node3D = null
+var _eye_clearance: float = INF
 var _plow_rest: Vector3 = Vector3.ZERO
 var _door_l_rest: Vector3 = Vector3.ZERO
 var _door_r_rest: Vector3 = Vector3.ZERO
@@ -72,6 +76,10 @@ func _ready() -> void:
 	_collect_rays()
 	_load_model()
 	_collect_visuals()
+	_driver_eye = _part("DriverEye")
+	_door_point = get_node_or_null("DoorPoint") as Node3D
+	_eye_clearance = _min_eye_clearance()
+	debug_eye_clearance = _eye_clearance
 	for child in get_children():
 		if child is SnowcatAudio:
 			_audio = child as SnowcatAudio
@@ -93,7 +101,12 @@ func _exit_tree() -> void:
 # ---------------------------------------------------------------- API pública
 
 func enter(player: Player) -> void:
-	if driver != null or player == null or not is_instance_valid(player):
+	if player == null or not is_instance_valid(player):
+		return
+	if driver != null or not _can_enter(player):
+		# Un operador rechazado no debe robarle la cámara al conductor.
+		if driver != null:
+			cab_camera.current = true
 		return
 	driver = player
 	player.velocity = Vector3.ZERO
@@ -104,10 +117,14 @@ func enter(player: Player) -> void:
 	player.collision.disabled = true
 	player.visible = false
 	player.camera.current = false
-	player.global_position = cab_camera_rig.global_position
-	cab_camera_rig.rotation = Vector3.ZERO
+	# El cuerpo se queda oculto donde estaba: solo la mirada se ancla al ojo.
+	if _driver_eye != null:
+		cab_camera_rig.position = _driver_eye.position
+	cab_camera_rig.rotation = (global_transform.basis.inverse()
+		* player.camera.global_transform.basis).get_euler()
 	_look_yaw = 0.0
 	_look_pitch = 0.0
+	cab_camera.near = 0.12
 	cab_camera.current = true
 	cab_interactable.enabled = false
 	_apply_driver_state(true)
@@ -119,11 +136,20 @@ func enter(player: Player) -> void:
 func exit() -> void:
 	if driver == null:
 		return
+	var exit_origin := cab_camera_rig.global_position - global_transform.basis.x * 1.15
+	var exit_pos := _find_ground(exit_origin)
+	if exit_pos == Vector3.INF:
+		exit_pos = _find_ground(cab_camera_rig.global_position + global_transform.basis.x * 1.15)
+	if exit_pos == Vector3.INF:
+		return
 	var player := driver
 	driver = null
 	cab_camera.current = false
-	var exit_pos := cab_camera_rig.global_position - transform.basis.x * 1.7
-	exit_pos.y = global_position.y + 0.2
+	# Inversión de la transición: el jugador recupera el control con la mirada actual.
+	var view := (global_transform.basis * cab_camera_rig.transform.basis).get_euler()
+	player.rotation.y = view.y
+	player._pitch = clampf(view.x, -1.45, 1.45)
+	player.head.rotation.x = player._pitch
 	_restore_player(player, exit_pos)
 	cab_interactable.enabled = true
 	_apply_driver_state(false)
@@ -187,7 +213,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion := event as InputEventMouseMotion
 		_look_yaw = clampf(_look_yaw - motion.relative.x * look_sensitivity, -look_limit, look_limit)
 		_look_pitch = clampf(_look_pitch - motion.relative.y * look_sensitivity, -look_limit * 0.6, look_limit * 0.6)
-		cab_camera_rig.rotation = Vector3(_look_pitch, _look_yaw, 0.0)
 
 
 func _physics_process(_delta: float) -> void:
@@ -429,6 +454,11 @@ func _process(delta: float) -> void:
 	_scroll_track("Track_L", speed_left, delta)
 	_scroll_track("Track_R", speed_right, delta)
 	_update_beacon(delta)
+	if driver != null and _driver_eye != null:
+		var blend := 1.0 - exp(-12.0 * delta)
+		cab_camera_rig.position = cab_camera_rig.position.lerp(_driver_eye.position, blend)
+		cab_camera_rig.rotation = cab_camera_rig.rotation.lerp(
+			Vector3(_look_pitch, _look_yaw, 0.0), blend)
 
 
 func _scroll_track(name: String, speed: float, delta: float) -> void:
@@ -480,15 +510,50 @@ func _restore_player(player: Player, position: Vector3) -> void:
 func _on_cab_activated(_source: Interactable) -> void:
 	if driver != null:
 		return
-	var nearest: Player = null
-	var best_distance := 4.0
 	for node in get_tree().get_nodes_in_group("player"):
 		var candidate := node as Player
-		if candidate == null:
+		if candidate != null and _can_enter(candidate):
+			enter(candidate)
+			return
+
+
+func _can_enter(player: Player) -> bool:
+	if player == null or _door_point == null:
+		return false
+	if player.global_position.distance_to(_door_point.global_position) > 3.0:
+		return false
+	return player.has_line_of_sight_to(_door_point.global_position, [self])
+
+
+func _find_ground(point: Vector3) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(point, point + Vector3.DOWN * 3.0, 1)
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return Vector3.INF
+	var position: Vector3 = hit.get("position", Vector3.INF)
+	return Vector3(position.x, position.y + 0.05, position.z)
+
+
+func _min_eye_clearance() -> float:
+	if _driver_eye == null:
+		return INF
+	var nearest := INF
+	for child in model_root.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		var mesh := instance.mesh
+		if mesh == null:
 			continue
-		var distance := candidate.global_position.distance_to(cab_interactable.global_position)
-		if distance < best_distance:
-			best_distance = distance
-			nearest = candidate
-	if nearest != null:
-		enter(nearest)
+		var glass := false
+		for surface in mesh.get_surface_count():
+			var material := instance.get_active_material(surface)
+			if material != null and material.resource_name.contains("Glass"):
+				glass = true
+		if glass:
+			continue
+		for vertex in mesh.get_faces():
+			nearest = minf(nearest, _driver_eye.global_position.distance_to(
+				instance.global_transform * vertex))
+	return nearest
