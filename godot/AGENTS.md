@@ -29,11 +29,11 @@ Antes de tocar `godot/`, cargar las skills correspondientes si están disponible
 - **Flujo multi-máquina:** no meter todo en un solo PC; mantener estaciones separadas e incluir **impresora matricial física** para salidas en papel.
 - **Mapa grande:** valle alpino nevado donde el **snowcat** es obligatorio para recorrer distancias largas.
 - **Modelado con OpenCode + Blender MCP:** en Godot se prototipa con placeholders a escala real (`1 u = 1 m`) y las especificaciones para modelado definitivo se mantienen actualizadas en `docs/ASSETS.md` §6.
-- **Arquitectura técnica:** Godot **4.7.2 stable**, **Forward+**, GDScript con tipado estático; lógica pura en `scripts/core/`, datos en `data/`, UI en `SubViewport`, presupuesto `< 1000` draw calls y `< 150k` triángulos visibles.
+- **Arquitectura técnica:** Godot **4.7.2 stable**, **Forward+**, GDScript con tipado estático; lógica pura en `scripts/core/`, datos en `data/`, UI en `SubViewport`, presupuesto `< 1000` draw calls y `< 600k` triángulos visibles.
 
 ## Estado actual del código
 
-- **Construido y verificado (334 checks en `tests/smoke.gd`):**
+- **Construido y verificado (477 checks en `tests/smoke.gd`):**
   - Jugador (`4/8/1,5 m/s`, stamina, linterna), interacción física (`Interactable`, `Grabbable`, `Inventory`, diales angulares `RotaryKnob`, `DiskMedia`/`DiskDock`).
   - Energía pura (`PowerSystem`, 3 transformadores, breaker de 5 circuitos).
   - Señales puras (`SignalSystem`, catálogo JSON) + consolas físicas de Coordinates, Descargas y Procesado (falta Playback físico, Impresora Matricial y quitar overlay).

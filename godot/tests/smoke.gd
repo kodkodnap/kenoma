@@ -1611,6 +1611,11 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	_check(int(visible_budget["triangles"]) > 0
 		and int(fallback_budget["triangles"]) > int(visible_budget["triangles"]),
 		"el presupuesto cuenta el GLB visible sin duplicar el fallback oculto", failures)
+	var budget: Dictionary = _count_budget(model) if model != null else {}
+	_check(int(budget.get("triangles", 0)) < 20000
+			and int(budget.get("draws", 0)) <= 6,
+		"presupuesto del Snowcat: <20k tris y <=6 draws (%d tris, %d draws)" % [
+			int(budget.get("triangles", 0)), int(budget.get("draws", 0))], failures)
 	var bus_idx := AudioServer.get_bus_index(&"Snowcat")
 	_check(bus_idx >= 0, "existe el bus de audio Snowcat", failures)
 	if bus_idx >= 0:
