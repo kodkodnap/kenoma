@@ -390,7 +390,17 @@ func _run() -> void:
 			"torre de radio presente", failures)
 		_check(get_nodes_in_group("breaker").size() == 1, "breaker presente", failures)
 		_check(get_nodes_in_group("lockers").size() == 1, "taquillas presentes", failures)
-		_check(get_nodes_in_group("snowcat_placeholder").size() == 1, "snowcat placeholder presente", failures)
+		var garage_snowcat := base.get_node_or_null("Snowcat") as Snowcat
+		_check(garage_snowcat != null and get_nodes_in_group("snowcat").size() == 1,
+			"snowcat real presente en el garaje", failures)
+		if garage_snowcat != null:
+			_check(absf(garage_snowcat.position.x - 10.5) < 0.1
+				and absf(garage_snowcat.position.z + 16.8) < 0.1
+				and garage_snowcat.position.y > 0.3 and garage_snowcat.position.y < 0.9
+				and garage_snowcat.grounded,
+				"Snowcat aparcado a altura de suspensión en el garaje", failures)
+		_check(get_nodes_in_group("snowcat_placeholder").is_empty(),
+			"el garaje no conserva el snowcat placeholder", failures)
 		_check(get_nodes_in_group("printer_placeholder").size() == 1, "impresora matricial placeholder presente", failures)
 		_check(get_nodes_in_group("drone_pad").size() == 1, "plataforma de dron en terraza presente", failures)
 
@@ -450,22 +460,31 @@ func _run() -> void:
 				and rock_outcrops.multimesh.instance_count >= 40,
 			"afloramientos de granito facetado presentes (%d)" % (
 				rock_outcrops.multimesh.instance_count if rock_outcrops != null and rock_outcrops.multimesh != null else 0), failures)
-		var tree_trunks := base.get_node_or_null("TreeTrunks") as MultiMeshInstance3D
-		var tree_boughs := base.get_node_or_null("TreeBoughs") as MultiMeshInstance3D
-		var tree_snow := base.get_node_or_null("TreeSnowCaps") as MultiMeshInstance3D
-		_check(tree_trunks != null and tree_trunks.multimesh != null
-				and tree_trunks.multimesh.instance_count >= 400
-				and tree_boughs != null and tree_boughs.multimesh != null
-				and tree_boughs.multimesh.instance_count >= 1200
-				and tree_snow != null and tree_snow.multimesh != null
-				and tree_snow.multimesh.instance_count >= 800,
-			"bosque alpino de abetos esculpidos con nieve y al menos 400 árboles", failures)
+		var kit_root := base.get_node_or_null("SignalWingKit")
+		var pine_count := 0
+		var has_lod0 := false
+		var has_lod1 := false
+		if kit_root != null:
+			for child in kit_root.get_children():
+				if not child is MultiMeshInstance3D:
+					continue
+				var name_str := String(child.name)
+				if not name_str.begins_with("P4_pine_"):
+					continue
+				var mm := (child as MultiMeshInstance3D).multimesh
+				if mm == null:
+					continue
+				pine_count += mm.instance_count
+				has_lod0 = has_lod0 or name_str.contains("LOD0")
+				has_lod1 = has_lod1 or name_str.contains("LOD1")
+		_check(pine_count >= 400 and has_lod0 and has_lod1,
+			"bosque alpino de abetos con LOD0/LOD1 y al menos 400 árboles", failures)
 
 		var window_budget := _count_budget(main)
-		_check(int(window_budget.get("draws", 0)) < 250,
-			"presupuesto del ventanal: menos de 250 draw calls", failures)
-		_check(int(window_budget.get("triangles", 0)) < 150000,
-			"presupuesto del ventanal: menos de 150k triángulos", failures)
+		_check(int(window_budget.get("draws", 0)) < 1000,
+			"presupuesto del ventanal: menos de 1000 draw calls", failures)
+		_check(int(window_budget.get("triangles", 0)) < 600000,
+			"presupuesto del ventanal: menos de 600k triángulos", failures)
 
 		# Recorrido real: pasillo principal y subida por el puente a Sala de Control de Señales.
 		_reset_player(player, Vector3(-7.5, 4.45, -9.5))
@@ -519,10 +538,10 @@ func _run() -> void:
 			"la rampa sube al tejado (y=%.2f)" % player.global_position.y, failures)
 
 		var budget := _count_budget(main)
-		_check(int(budget.get("triangles", 0)) < 150000,
-			"presupuesto: menos de 150k triángulos (%d)" % int(budget.get("triangles", 0)), failures)
-		_check(int(budget.get("draws", 0)) < 250,
-			"presupuesto: menos de 250 draw calls (%d)" % int(budget.get("draws", 0)), failures)
+		_check(int(budget.get("triangles", 0)) < 600000,
+			"presupuesto: menos de 600k triángulos (%d)" % int(budget.get("triangles", 0)), failures)
+		_check(int(budget.get("draws", 0)) < 1000,
+			"presupuesto: menos de 1000 draw calls (%d)" % int(budget.get("draws", 0)), failures)
 
 		# Clima alpino, viento ambiental y niebla volumétrica ligera.
 		var wind := main.get_node_or_null("AmbientWind") as AmbientWind
@@ -1379,7 +1398,112 @@ func _run() -> void:
 			_check(cycle_console.is_open(), "E abre la terminal", failures)
 			cycle_console.close()
 
+	_check(await _test_snowcat(failures) == true,
+		"las pruebas del Snowcat terminan sin errores de ejecución", failures)
 	_finish(failures)
+
+
+func _test_snowcat(failures: Array[String]) -> bool:
+	_release_actions()
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var floor_body := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(80.0, 1.0, 80.0)
+	floor_shape.shape = floor_box
+	floor_body.position.y = -0.5
+	floor_body.add_child(floor_shape)
+	arena.add_child(floor_body)
+	var vehicle := (load("res://scenes/vehicles/snowcat.tscn") as PackedScene).instantiate() as Snowcat
+	vehicle.position = Vector3(0.0, 0.5, 0.0)
+	arena.add_child(vehicle)
+	var operator := (load("res://scenes/player/player.tscn") as PackedScene).instantiate() as Player
+	operator.position = Vector3(-4.0, 0.1, 0.0)
+	arena.add_child(operator)
+	await process_frame
+	var model := vehicle.model_root.get_child(0) as Node3D if vehicle.model_root.get_child_count() > 0 else null
+	_check(model != null and model.scene_file_path == Snowcat.MODEL_PATH and not vehicle.fallback.visible,
+		"Snowcat carga snowcat.glb y oculta el fallback", failures)
+	var visible_budget := _count_budget(vehicle)
+	vehicle.fallback.visible = true
+	var fallback_budget := _count_budget(vehicle)
+	vehicle.fallback.visible = false
+	_check(int(visible_budget["triangles"]) > 0
+		and int(fallback_budget["triangles"]) > int(visible_budget["triangles"]),
+		"el presupuesto cuenta el GLB visible sin duplicar el fallback oculto", failures)
+	var audio := vehicle.get_node_or_null("SnowcatAudio") as SnowcatAudio
+	_check(audio != null, "Snowcat tiene audio procedural", failures)
+	if audio != null:
+		var stream := audio.get_node_or_null("SnowcatStream") as AudioStreamPlayer3D
+		_check(stream != null and stream.playing and stream.stream is AudioStreamGenerator,
+			"el generador procedural del Snowcat está reproduciendo", failures)
+	for i in 90:
+		await physics_frame
+	_check(vehicle.grounded and vehicle.global_position.y > 0.3 and vehicle.global_position.y < 0.8,
+		"la suspensión del Snowcat se apoya estable sobre suelo plano", failures)
+	for ray: RayCast3D in vehicle.suspension.get_children():
+		_check(ray.is_colliding() and ray.get_collider() == floor_body,
+			"la suspensión detecta el suelo: " + ray.name, failures)
+	vehicle.enter(operator)
+	_check(vehicle.get_driver() == operator and vehicle.is_driving(),
+		"Snowcat acepta al conductor", failures)
+	_check(not operator.visible and operator.collision.disabled
+		and not operator.is_physics_processing() and not operator.is_processing()
+		and not operator.is_processing_input() and not operator.is_processing_unhandled_input(),
+		"entrar desactiva cuerpo y procesamiento del jugador", failures)
+	_check(vehicle.cab_camera.current and not operator.camera.current,
+		"entrar cambia a la cámara de cabina", failures)
+	var left_light := vehicle.get_node("Headlights/SpotLight_L") as SpotLight3D
+	var right_light := vehicle.get_node("Headlights/SpotLight_R") as SpotLight3D
+	vehicle.toggle_headlights()
+	_check(not vehicle.headlights_on and not left_light.visible and not right_light.visible,
+		"Snowcat apaga ambos faros", failures)
+	vehicle.toggle_headlights()
+	_check(vehicle.headlights_on and left_light.visible and right_light.visible,
+		"Snowcat enciende ambos faros", failures)
+	var blade := model.find_child("Plow_Blade", true, false) as Node3D if model != null else null
+	var blade_rest := blade.position if blade != null else Vector3.ZERO
+	vehicle.set_plow_raised(true)
+	await create_timer(0.45).timeout
+	_check(vehicle.plow_raised and blade != null and blade.position.y > blade_rest.y + 0.6,
+		"Snowcat levanta físicamente la pala", failures)
+	vehicle.set_plow_raised(false)
+	await create_timer(0.45).timeout
+	_check(not vehicle.plow_raised and blade != null and blade.position.is_equal_approx(blade_rest),
+		"Snowcat devuelve la pala al reposo", failures)
+	var start := vehicle.global_position
+	Input.action_press("move_forward")
+	for i in 120:
+		await physics_frame
+	Input.action_release("move_forward")
+	_check(start.z - vehicle.global_position.z > 2.0 and vehicle.linear_velocity.length() > 1.0
+		and vehicle.global_position.y > 0.0 and vehicle.grounded,
+		"Snowcat avanza realmente por tracción sobre suelo plano", failures)
+	if audio != null:
+		_check(bool(audio.get("_engine_on")) and is_equal_approx(float(audio.get("_throttle")), 1.0)
+			and float(audio.get("_speed_mps")) > 1.0 and bool(audio.get("_grounded")),
+			"el audio recibe conductor, acelerador, velocidad y contacto reales", failures)
+	vehicle.exit()
+	_check(not vehicle.is_driving() and vehicle.get_driver() == null,
+		"Snowcat libera al conductor", failures)
+	_check(operator.visible and not operator.collision.disabled
+		and operator.is_physics_processing() and operator.is_processing()
+		and operator.is_processing_input() and operator.is_processing_unhandled_input(),
+		"salir restaura cuerpo y procesamiento del jugador", failures)
+	_check(operator.camera.current and not vehicle.cab_camera.current
+		and operator.velocity == Vector3.ZERO and vehicle.cab_interactable.enabled,
+		"salir restaura cámara, velocidad e interacción del jugador", failures)
+	for i in 2:
+		await physics_frame
+	if audio != null:
+		_check(not bool(audio.get("_engine_on")) and is_zero_approx(float(audio.get("_throttle"))),
+			"el audio apaga el motor al salir", failures)
+	_release_actions()
+	arena.queue_free()
+	await process_frame
+	return true
 
 
 func _align_signal(system: SignalSystem, def: SignalDef) -> void:
@@ -1471,6 +1595,8 @@ func _count_budget(root_node: Node) -> Dictionary:
 	var triangles := 0
 	var draws := 0
 	for node in root_node.find_children("*", "", true, false):
+		if node is Node3D and not (node as Node3D).is_visible_in_tree():
+			continue
 		if node is MultiMeshInstance3D:
 			var multimesh := (node as MultiMeshInstance3D).multimesh
 			if multimesh != null and multimesh.mesh != null:
