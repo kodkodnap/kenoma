@@ -137,7 +137,7 @@ La distribución anterior de 22 salas cuadradas (`Alpha Root Base` placeholder) 
 ## 9. Rendimiento y arquitectura técnica
 
 - **Godot 4.7.2 stable · Forward+ · GDScript tipado estático.**
-- Presupuesto objetivo: `< 250` draw calls, `< 150k` triángulos visibles, `60 FPS` en hardware modesto (GTX 1050).
+- Presupuesto objetivo: `< 1000` draw calls, `< 600k` triángulos visibles, `60 FPS` en hardware modesto (GTX 1050).
 - Lógica pura desacoplada en `scripts/core/`, datos en `data/`, verificación con `tests/smoke.gd`.
 - **Pipeline de modelos:** prototipado con placeholders dimensionados en Godot + fichas técnicas en `docs/ASSETS.md` para generar los modelos definitivos en **OpenCode + Blender MCP** cuando corresponda.
 

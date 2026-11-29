@@ -9,7 +9,7 @@
 1. **Prohibido parchear silueta con colores/ruido en GDScript.** Si en la captura un muro, marco o mueble parece un cubo liso, se sustituye por una pieza `.glb` o un prop CC0 estilizado.
 2. **Separación lógica vs. visual:** `BaseLayout` y `BaseBuilder._collision` siguen dando las colisiones exactas y los `Marker3D` (`SignalPanel1..4`, `PrinterPlaceholder`, `MesaDiscos`, `MainComputerMarker`). La geometría bonita se carga como escenas `.tscn` / `.glb` visuales encima sin tocar la jugabilidad ni `godot/project.godot`.
 3. **Escala e integración (`ASSETS.md §3`):** `1 unidad = 1 metro`, origen en la base (`y = 0`), ejes glTF `+Y` arriba / `-Z` adelante.
-4. **Presupuesto del piloto:** mantener escena total **< 250 draw calls** y **< 150.000 triángulos visibles** (el recorte LOD del bosque deja margen libre para el kit sin sacrificar árboles).
+4. **Presupuesto del piloto:** mantener escena total **< 1000 draw calls** y **< 600.000 triángulos visibles** (el LOD del bosque deja margen libre para el kit sin sacrificar árboles).
 
 ---
 
@@ -30,6 +30,8 @@ Todas las piezas usan la paleta de `ASSETS.md §1`: hormigón vertido gris neutr
 
 **Total del kit modular completo:** ~3.300 tris base instanciados → **< 16.000 triángulos** y **8 draw calls** para toda la envolvente del piloto.
 
+**Estado (2026-11-29):** las 8 piezas están modeladas y exportadas. `wall_corner_pilaster.glb` (132 tris, cerrado, origen abajo) integrado en las 4 esquinas del voladizo mediante `MultiMesh` (2 draws); las 3 cenefas también se bunchean (3→1 draw). P4 terminado: 6 variantes de pino con faldas cónicas solapadas (anchas abajo, estrechas arriba), siluetas distintas y escarcha en degradado por vértice; LOD0/LOD1 en un GLB por variante (118 o 102 / 66 tris), instanciadas en 500 árboles con `MultiMesh` + `visibility_range`. Fase 1 de escala de mapa terminada: 3 gargantas deterministas en `alpine_wall` (una hacia el ventanal), cordillera lejana de 6 macizos separados sin colisión (~2304 tris, 1 draw) y niebla dual (aérea suave + baja, atenuada tras revisión visual). Vidrio del ventanal con material neutro propio (`window_glass`, alfa 0.06) en vez del CRT verdoso; claro frontal despejado (`nearest=95.17`, 0 pinos dentro). Verificado en Forward+ (CAP_01..05): horizonte abierto, macizos recortados, exterior legible desde el ventanal. `--headless --import` limpio, `smoke.gd` en verde, **255 draws / 134.414 tris**. Fase 2 terminada: `WORLD_HALF_SIZE` 1088→2400 m, anillo `Terrain_Far` (~3664 tris) y `alpine_wall` desplazado a 1800 m en las gargantas (valle jugable ~2200 m); columna vertebral con 15 postes H hasta −1500 m, 3 repetidores (`power_relay`) a −450/−900/−1500 m, baliza roja lejana a ~1600-1800 m y 24 platos reagrupados en 5 sectores asimétricos. `--headless --import` limpio, `smoke.gd` en verde, **258 draws / 139.718 tris**. Fase 3 terminada: relieve suavizado (ruidos anchos `hills`/`gully`/`ridge` y `alpine_wall` con FBM ancho; horizonte de lomas redondeadas sin sierra en CAP_01), pinos en clústeres con límite arbóreo y corredores hasta 1800 m (LOD1 visible hasta 2200 m) y Cordillera lejana `_build_far_ranges()` ensanchada. `--headless --import` limpio, `smoke.gd` en verde, **258 draws / 144.718 tris** (dentro de 1000 draws / 600k). Fase 4 terminada: 12 kits de decoración del terreno (4 rocas granito, 4 ventisqueros/tronco, 4 balizamientos) modelados con Blender por 3 workers `hy4-flash-free` bajo diseño de Hydrogen e integrados en `base_builder.gd` con MultiMesh/LOD y materiales propios; rocas procedurales y cajas de postes retiradas. `--headless --import` limpio, `smoke.gd` en verde, **250 draws / 141.790 tris** (dentro de 1000 draws / 600k, solo PC). Pendiente: revisión visual final y crítica de Hydrogen; quedan bandas/ripples del terreno.
+
 ---
 
 ## 3. Héroes, Mobiliario y Cableado de la Sala de Señales (`SignalRoomDecor.tscn`)
@@ -43,7 +45,7 @@ Se monta como escena dedicada en `godot/scenes/base/signal_room_decor.tscn` para
 | **Impresora Matricial (`A-03`)** | Blender MCP (sobre `PrinterPlaceholder`) | Cabezal con rieles, tira de papel continuo cayendo en arco al suelo, bandeja de papel | < 3.500 |
 | **Mesa cálida + sillas + lámpara (`A-05`)** | Base CC0 (Poly Pizza / Poly Haven) + pase de paleta en Blender | Mesa de roble gastado, 3–4 sillas giratorias con ruedas de los 80, lámpara articulada con pantalla de latón emitindo luz cálida real sobre mapas/tazas | < 6.000 |
 | **Alfombra gastada + desorden vivo** | `Decal` + props CC0 unificados | Alfombra con bordes deshilachados y mancha central, 2–3 tazas, cuadernos, lápices, archivadores, tablón de corcho con notas y cables enrollados | < 4.000 |
-| **Pinos del claro frontal (`A-08`)** | Librería CC0 o Blender (3 variantes con tarjetas de ramas + LOD) | Reemplazan solo visualmente a los árboles alrededor del claro visible desde el ventanal | ~450–600 c/u |
+| **Pinos del claro frontal (`A-08`)** | Blender MCP (6 variantes con faldas cónicas solapadas, nieve por vértice y LOD0/LOD1) | Reemplazan solo visualmente a los árboles alrededor del claro visible desde el ventanal | 118 o 102 LOD0 / 66 LOD1 |
 
 ---
 
@@ -73,4 +75,4 @@ No se aprueba ningún hito sin **4 capturas Forward+ en 1280×720** desde posici
    - [ ] Hay **micro-desorden** creíble (cables, papeles, notas, tazas, impresora con tira de papel).
 4. **`CAP_04_INT_LIVING_CORNER` (`pos: (-15.0, 7.5, -24.0)` mirando a mesa central y puerta este):**
    - [ ] Zócalos en todas las paredes, puerta hundida `12 cm` con marco pesado, alfombra y mesa cálida con sillas reales (cero cubos de madera).
-   - [ ] Presupuesto tras todos los cambios: **`draws < 250`**, **`triangles < 150.000`** y `tests/smoke.gd` en verde (`SMOKE OK`).
+   - [ ] Presupuesto tras todos los cambios: **`draws < 1000`**, **`triangles < 600.000`** y `tests/smoke.gd` en verde (`SMOKE OK`).

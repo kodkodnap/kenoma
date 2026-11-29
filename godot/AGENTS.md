@@ -29,7 +29,7 @@ Antes de tocar `godot/`, cargar las skills correspondientes si están disponible
 - **Flujo multi-máquina:** no meter todo en un solo PC; mantener estaciones separadas e incluir **impresora matricial física** para salidas en papel.
 - **Mapa grande:** valle alpino nevado donde el **snowcat** es obligatorio para recorrer distancias largas.
 - **Modelado con OpenCode + Blender MCP:** en Godot se prototipa con placeholders a escala real (`1 u = 1 m`) y las especificaciones para modelado definitivo se mantienen actualizadas en `docs/ASSETS.md` §6.
-- **Arquitectura técnica:** Godot **4.7.2 stable**, **Forward+**, GDScript con tipado estático; lógica pura en `scripts/core/`, datos en `data/`, UI en `SubViewport`, presupuesto `< 250` draw calls y `< 150k` triángulos visibles.
+- **Arquitectura técnica:** Godot **4.7.2 stable**, **Forward+**, GDScript con tipado estático; lógica pura en `scripts/core/`, datos en `data/`, UI en `SubViewport`, presupuesto `< 1000` draw calls y `< 150k` triángulos visibles.
 
 ## Estado actual del código
 

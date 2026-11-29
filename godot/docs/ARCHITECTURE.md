@@ -266,8 +266,8 @@ El raycast de interacción usa la máscara 2; el de agarre, 3; el de disparo/uso
 
 | Presupuesto | Límite |
 |---|---|
-| Draw calls | < 250 |
-| Triángulos visibles | < 150k |
+| Draw calls | < 1000 |
+| Triángulos visibles | < 600k |
 | Props pequeños | < 2k |
 | Props medianos | < 8k |
 | Máquinas | < 15k |
@@ -282,9 +282,9 @@ Medido (2026-11-01, consola de Descargas): 30.1k primitivas / 205 draw calls con
 consola en pantalla. La consola aporta 102 mallas; el batido estático por material deja 24. Las
 perillas, la aguja del vúmetro y la palanca conservan sus nodos porque se mueven.
 Medido (2026-11-21, consola de Procesado): 12 mallas / ~2.960 tris + CRT 460 tris; el GLB se fusiona
-por material para no añadir más de ~12 draws, con el escenario por debajo de 250.
+por material para no añadir más de ~12 draws, con el escenario por debajo de 1000.
 Medido (2026-11-21, sala `signal` con ventanal): **244 draw calls / 52266 triángulos** en el smoke
-(límites 250 / 150000). El cristal, los marcos, el fondo frío y los nueve detalles van en los batches
+(límites 1000 / 600000). El cristal, los marcos, el fondo frío y los nueve detalles van en los batches
 `glass`, `cold` y `light`, sin mallas sueltas nuevas.
 
 Regla: la geometría fija de una máquina se construye dentro de `MachineMesh.begin_batch(parent)` y

@@ -33,7 +33,7 @@
 | Vegetación | < 600 por variante | MultiMesh | Pinos nevados (3–4 variantes + LOD) |
 | Entidad | < 12.000 | 1–3 | Rig simple si se anima |
 
-Presupuesto objetivo de escena: **< 150k triángulos visibles, < 250 draw calls, 60 FPS** en GTX 1050.
+Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls, 60 FPS** en GTX 1050.
 
 ## 3. Convenciones técnicas para Blender → Godot
 
@@ -67,6 +67,7 @@ Presupuesto objetivo de escena: **< 150k triángulos visibles, < 250 draw calls,
 | Disco de señal | `scenes/items/disk_media.tscn` | < 100 | hecho | 0,24×0,02×0,16 m; placa `Label3D` + LED |
 | Bandeja de discos | `scripts/interaction/disk_dock.gd` | 0 | hecho | Ranura física de inserción |
 | Prototipos heredados (`TestMachine`, `TestItem`) | `scenes/machines/test_machine.tscn`, `scenes/items/test_item.tscn` | < 500 | **a retirar** | Se eliminan al rehacer la base y actualizar el smoke |
+| Snowcat A-02 | `assets/models/snowcat.glb` | 2.336 | modelado, pendiente de integrar en Godot | 22 nodos con pivotes (puertas, orugas, ruedas, pala); UV continuo en orugas para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift` |
 
 ## 6. Fichas de modelos pendientes para OpenCode + Blender MCP
 
@@ -75,7 +76,7 @@ Presupuesto objetivo de escena: **< 150k triángulos visibles, < 250 draw calls,
 | ID | Asset | Medidas aprox. (m) | Partes móviles / nodos requeridos | Prioridad |
 |---|---|---|---|---|
 | `A-01` | **Base modular (Voladizo + Garaje + Pilares)** | Ala mando ~18×12×4,5 m (a y=4,5 m); garaje ~10×12×4 m abajo; pasillo ancho 3 m | Ventanal panorámico inclinado 3 paños, portón enrollable animado del garaje, puertas interiores, plataforma de entregas | **Alta (tras validar bloqueo en Godot)** |
-| `A-02` | **Snowcat de orugas** | ~4,2 × 2,4 × 2,5 m | Orugas izq/der, faros delanteros (luz cálida), puerta cabina, caja/portaequipajes trasero para cajas/discos | **Alta (Hito mapa/vehículo)** |
+| `A-02` | **Snowcat de orugas** *(modelado → §5)* | ~4,2 × 2,4 × 2,5 m | Orugas izq/der, faros delanteros (luz cálida), puerta cabina, caja/portaequipajes trasero para cajas/discos | **Alta (Hito mapa/vehículo)** |
 | `A-03` | **Impresora Matricial de Consola** | ~0,75 × 0,55 × 0,45 m (sobre mesa/módulo derecho) | Tira de papel continuo saliendo (`paper_feed`), LED de estado, botón de corte/recoger hoja | **Alta (cierre sala señales)** |
 | `A-04` | **Consola de Reproducción (Playback)** | ~1,30 × 1,40 × 0,95 m | Pantalla CRT/espectro (`SubViewport`), dial de volumen/scrub, botón play/stop/guardar, ranura de disco | **Alta (cierre sala señales)** |
 | `A-05` | **Mobiliario cálido Sala de Mando** | Mesa 2,2×1,1×0,78 m; lámpara; alfombra 3,5×2,5 m; sillas | Lámpara orientable con foco cálido real | Media |

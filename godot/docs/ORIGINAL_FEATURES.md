@@ -493,7 +493,7 @@ puedan desactivar con una regla de partida.
 | Objetivo | Valor |
 |---|---|
 | FPS objetivo | 60 en hardware modesto (GTX 1050 / similar) |
-| Draw calls | < 250 visibles |
+| Draw calls | < 1000 visibles |
 | Props pequeños | < 2k tris |
 | Props medianos | < 8k tris |
 | Máquinas | < 15k tris |

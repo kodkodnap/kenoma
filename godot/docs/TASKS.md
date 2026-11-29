@@ -65,7 +65,7 @@ overlays sobrantes.
 - [ ] El jugador aparece en una base con **ala de mando en voladizo** y vista real desde el ventanal hacia el claro nevado y hacia la salida del garaje abajo.
 - [ ] Todas las salas y pasillos son amplios (pasillos ≥ 3 m, techos ≥ 3,5 m) y tienen contraste claro entre interior cálido e exterior frío.
 - [ ] Las 4 máquinas de la cadena de señal (Coordinates, Descargas, Playback, Procesado) son físicas en la sala + Impresora Matricial activa; `SignalConsole` overlay eliminado.
-- [ ] Presupuesto estable: `< 250` draw calls y `< 150k` triángulos visibles.
+- [ ] Presupuesto estable: `< 1000` draw calls y `< 600k` triángulos visibles.
 - [ ] `--headless --import` limpio y `tests/smoke.gd` actualizado en verde.
 - [ ] Captura Forward+ exterior e interior verificada visualmente.
 

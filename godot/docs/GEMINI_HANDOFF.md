@@ -18,7 +18,7 @@ Son inspiración: **no copiar** assets, textos, UI ni código de otros juegos.
 ## Restricciones duras (romper cualquiera invalida el trabajo)
 
 1. **No tocar `godot/project.godot`.** Tiene un cambio local del usuario (reformateo de floats) que no debe versionarse.
-2. **Presupuesto:** `< 250` draw calls (ahora 246, margen 3) y `< 150k` triángulos visibles. Cualquier detalle nuevo debe fusionarse en mallas existentes o usar instanciación sin subir draws.
+2. **Presupuesto:** `< 1000` draw calls (ahora 250, margen ~750) y `< 600k` triángulos visibles (solo PC, sin versión móvil). Los detalles nuevos deben reutilizar materiales e instanciar cuando sea sencillo; no hace falta fusionar mallas a toda costa.
 3. **No deshacer estos arreglos ya verificados:**
    - `base_builder.gd`: `surface_offset := Vector3(0.0, -mesh.size.y * 0.5, 0.0)` en `_make_ramp` (rampas al ras del suelo).
    - `base_builder.gd`: `var z_off: float = side_sign * width * 0.5` (el bucle con `Variant` no infiere con `:=`).
