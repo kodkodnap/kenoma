@@ -1498,6 +1498,23 @@ func _test_terrain_road(failures: Array[String]) -> void:
 		"RoadRibbon con colisión ConcavePolygonShape3D no vacía", failures)
 	_check(ribbon != null and ribbon.collision_layer == 1,
 		"RoadRibbon en la capa física 1", failures)
+
+	var mesh_inst := ribbon.get_node_or_null("RoadRibbonMesh") as MeshInstance3D if ribbon != null else null
+	var mesh_arrays: Array = []
+	if mesh_inst != null and mesh_inst.mesh != null and mesh_inst.mesh.get_surface_count() > 0:
+		mesh_arrays = mesh_inst.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX] if not mesh_arrays.is_empty() else PackedVector3Array()
+	var min_lift := INF if not verts.is_empty() else -1.0
+	for v in verts:
+		min_lift = minf(min_lift, v.y - TerrainMap.height_at(v.x, v.z))
+	_check(min_lift >= 0.02,
+		"malla visual de la cinta al menos 0,02 m sobre el terreno (min %.3f m)" % min_lift, failures)
+	var col_faces: PackedVector3Array = concave.get_faces() if concave != null else PackedVector3Array()
+	var max_col_error := 0.0
+	for v in col_faces:
+		max_col_error = maxf(max_col_error, absf(v.y - TerrainMap.height_at(v.x, v.z)))
+	_check(max_col_error < 0.001,
+		"colisión de la cinta en la altura original (max %.4f m)" % max_col_error, failures)
 	arena.queue_free()
 
 

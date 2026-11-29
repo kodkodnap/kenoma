@@ -185,9 +185,13 @@ func _build_road_ribbon() -> void:
 	if faces.is_empty():
 		return
 
+	# Solo la malla se levanta 0,03 m: la colisión permanece en height_at.
+	var visual_positions := PackedVector3Array()
+	for v in positions:
+		visual_positions.append(Vector3(v.x, v.y + 0.03, v.z))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_VERTEX] = visual_positions
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
