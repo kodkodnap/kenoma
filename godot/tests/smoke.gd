@@ -980,7 +980,6 @@ func _run() -> void:
 		var downloads := (panels[1] as Node3D).get_node_or_null("DownloadsPanel") as DownloadsPanel
 		_check(downloads != null, "panel de Descargas físico", failures)
 		if downloads != null:
-			var console_occluder: CollisionShape3D = null
 			_check(downloads.knob_count() == 1, "una sola perilla de frecuencia", failures)
 			_check(downloads.get_polarity_switch() != null,
 				"selector de polaridad de tres posiciones", failures)
@@ -1014,7 +1013,6 @@ func _run() -> void:
 					"la perilla se apoya en la cubierta", failures)
 				signals.select_by_id(&"relay_hum")
 				_stand_and_aim(player, knob, 1.1, 6.05)
-				console_occluder = _disable_focus_occluder(player, knob, [base_collision])
 				for i in 4:
 					await physics_frame
 				_check(player.current_interactable == knob,
@@ -1132,8 +1130,6 @@ func _run() -> void:
 					and player.has_method("_can_recapture_mouse")
 					and player.call("_can_recapture_mouse") == true,
 				"Esc con dial agarrado suelta y recaptura", failures)
-			if console_occluder != null:
-				console_occluder.disabled = false
 
 		# Fase B de la estación física: Coordenadas con perillas y pulsador de ping.
 		var coordinates := (panels[0] as Node3D).get_node_or_null("CoordinatesPanel") as CoordinatesPanel
@@ -1156,8 +1152,6 @@ func _run() -> void:
 				signals.set_elevation(relay.elevation)
 				coordinates.sync_knobs()
 				_stand_and_aim(player, ping, 1.3, 6.05)
-				var ping_body := panels[0].get_node_or_null("CoordinatesPanel/Collision") as Node3D
-				var ping_occluder := _disable_focus_occluder(player, ping, [ping_body])
 				for i in 4:
 					await physics_frame
 				_check(player.current_interactable == ping,
@@ -1168,8 +1162,6 @@ func _run() -> void:
 				await physics_frame
 				_check(signals.selected_def == relay,
 					"el ping fija portadora con azimut y elevación alineados", failures)
-				if ping_occluder != null:
-					ping_occluder.disabled = false
 		_check(power.is_circuit_powered(PowerSystem.Circuit.CALCULATIONS),
 			"la estación no altera la energía", failures)
 
@@ -2003,40 +1995,6 @@ func _release_actions() -> void:
 	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint", "crouch",
 			"jump", "interact", "drop", "toggle_test_panel"]:
 		Input.action_release(action)
-
-
-func _disable_focus_occluder(player: Player, target: Node3D,
-		bodies: Array[Node3D]) -> CollisionShape3D:
-	# Los paneles prototipo están montados sobre colisiones gruesas de la base:
-	# se retira solo la forma que tapa el rayo, se devuelve para restaurarla.
-	var query := PhysicsRayQueryParameters3D.create(
-		player.camera.global_position, target.global_position, 1)
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	var excluded: Array[RID] = [player.get_rid()]
-	var node: Node = target
-	while node != null:
-		var collider := node as CollisionObject3D
-		if collider != null:
-			excluded.append(collider.get_rid())
-		node = node.get_parent()
-	query.exclude = excluded
-	var hit := player.get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		return null
-	var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
-	for body in bodies:
-		if body == null:
-			continue
-		for child in body.get_children():
-			var shape := child as CollisionShape3D
-			if shape == null or shape.shape == null:
-				continue
-			var box: AABB = shape.global_transform * shape.shape.get_debug_mesh().get_aabb()
-			if box.grow(0.05).has_point(hit_pos):
-				shape.disabled = true
-				return shape
-	return null
 
 
 func _stand_and_aim(player: Player, target: Node3D, distance: float,

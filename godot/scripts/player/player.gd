@@ -232,6 +232,66 @@ func has_line_of_sight_to(point: Vector3, exclude: Array[Node] = []) -> bool:
 	return camera.global_position.distance_to(hit_pos) >= camera.global_position.distance_to(point) - 0.15
 
 
+## Raíz del mueble: primer ancestro con un cuerpo estático hermano del mando.
+## Base se excluye porque ahí viven la estación entera, los muros y el suelo.
+func _furniture_root(target: Node) -> Node:
+	var node := target.get_parent()
+	while node != null and node.name != &"Base":
+		for child in node.get_children():
+			if child is StaticBody3D:
+				return node
+		node = node.get_parent()
+	return null
+
+
+func _collect_colliders(root: Node, ignored: Array[Node]) -> void:
+	for child in root.get_children():
+		var collider := child as CollisionObject3D
+		if collider != null:
+			ignored.append(collider)
+		_collect_colliders(child, ignored)
+
+
+## Centro del mando: la superficie donde está encastrado no tapa; se relanza el
+## rayo para que un sólido independiente detrás de ella siga bloqueando el foco.
+func _has_focus_los(point: Vector3, ignored: Array[Node]) -> bool:
+	var excluded: Array[Node] = ignored.duplicate()
+	var state := get_world_3d().direct_space_state
+	for i in 4:
+		var query := PhysicsRayQueryParameters3D.create(camera.global_position, point, 1)
+		query.collide_with_bodies = true
+		query.collide_with_areas = false
+		var rids: Array[RID] = [get_rid()]
+		for node in excluded:
+			var collider := node as CollisionObject3D
+			if collider != null:
+				rids.append(collider.get_rid())
+		query.exclude = rids
+		var hit := state.intersect_ray(query)
+		if hit.is_empty():
+			return true
+		var body := hit.get("collider") as CollisionObject3D
+		if body != null and _shape_holds(body, point):
+			excluded.append(body)
+			continue
+		var hit_pos: Vector3 = hit.get("position", camera.global_position)
+		return camera.global_position.distance_to(hit_pos) >= camera.global_position.distance_to(point) - 0.15
+	return true
+
+
+func _shape_holds(body: CollisionObject3D, point: Vector3) -> bool:
+	for child in body.get_children():
+		var shape := child as CollisionShape3D
+		if shape == null or shape.shape == null or shape.disabled:
+			continue
+		if shape.global_position.distance_to(point) > 2.0:
+			continue
+		var box: AABB = shape.global_transform * shape.shape.get_debug_mesh().get_aabb()
+		if box.grow(0.02).has_point(point):
+			return true
+	return false
+
+
 func _update_focus() -> void:
 	var query := PhysicsRayQueryParameters3D.create(
 		camera.global_position,
@@ -246,19 +306,19 @@ func _update_focus() -> void:
 	if not hit.is_empty():
 		target = hit.get("collider") as Interactable
 	if target != null:
-		var ancestors: Array[Node] = []
+		var ignored: Array[Node] = [self]
 		var node: Node = target
 		while node != null:
 			var collider := node as CollisionObject3D
 			if collider != null:
-				ancestors.append(collider)
+				ignored.append(collider)
 			node = node.get_parent()
-		# El mueble que soporta el mando no se cuenta como obstáculo, pero cualquier
-		# otro sólido bloquea: exigen rayo libre al centro y a la cara frontal.
-		var ignored: Array[Node] = [self]
-		ignored.append_array(ancestors)
+		# El mueble que soporta el mando no es obstáculo, pero cualquier otro sólido sí.
+		var furniture := _furniture_root(target)
+		if furniture != null:
+			_collect_colliders(furniture, ignored)
 		var front := target.global_position + camera.global_basis.z * 0.5
-		if not has_line_of_sight_to(target.global_position, ancestors) \
+		if not _has_focus_los(target.global_position, ignored) \
 				or not has_line_of_sight_to(front, ignored):
 			target = null
 
