@@ -67,7 +67,7 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | Disco de señal | `scenes/items/disk_media.tscn` | < 100 | hecho | 0,24×0,02×0,16 m; placa `Label3D` + LED |
 | Bandeja de discos | `scripts/interaction/disk_dock.gd` | 0 | hecho | Ranura física de inserción |
 | Prototipos heredados (`TestMachine`, `TestItem`) | `scenes/machines/test_machine.tscn`, `scenes/items/test_item.tscn` | < 500 | **a retirar** | Se eliminan al rehacer la base y actualizar el smoke |
-| Snowcat A-02 | `assets/models/snowcat.glb` | 2.336 | modelado, pendiente de integrar en Godot | 22 nodos con pivotes (puertas, orugas, ruedas, pala); UV continuo en orugas para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift` |
+| Snowcat A-02 | `assets/models/snowcat.glb` | 12.168 | integrado | 2,45×2,59×4,25 m (x,y,z), 6 draws: `Body` + 2 orugas + 2 puertas + pala; UV continuo en orugas (`SC_Track_L/R`) para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift`; `DriverEye` con 0,35 m de despeje |
 
 ## 6. Fichas de modelos pendientes para OpenCode + Blender MCP
 
@@ -76,7 +76,7 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | ID | Asset | Medidas aprox. (m) | Partes móviles / nodos requeridos | Prioridad |
 |---|---|---|---|---|
 | `A-01` | **Base modular (Voladizo + Garaje + Pilares)** | Ala mando ~18×12×4,5 m (a y=4,5 m); garaje ~10×12×4 m abajo; pasillo ancho 3 m | Ventanal panorámico inclinado 3 paños, portón enrollable animado del garaje, puertas interiores, plataforma de entregas | **Alta (tras validar bloqueo en Godot)** |
-| `A-02` | **Snowcat de orugas** *(modelado → §5)* | ~4,2 × 2,4 × 2,5 m | Orugas izq/der, faros delanteros (luz cálida), puerta cabina, caja/portaequipajes trasero para cajas/discos | **Alta (Hito mapa/vehículo)** |
+| `A-02` | **Snowcat de orugas** *(integrado → §5)* | 2,45 × 2,59 × 4,25 m (x,y,z) | Orugas izq/der, faros delanteros (luz cálida), puertas, pala, 10 ruedas, `DriverEye`, caja/portaequipajes trasero; animaciones `door_open_L`, `door_open_R`, `plow_lift` | **Alta (Hito mapa/vehículo)** |
 | `A-03` | **Impresora Matricial de Consola** | ~0,75 × 0,55 × 0,45 m (sobre mesa/módulo derecho) | Tira de papel continuo saliendo (`paper_feed`), LED de estado, botón de corte/recoger hoja | **Alta (cierre sala señales)** |
 | `A-04` | **Consola de Reproducción (Playback)** | ~1,30 × 1,40 × 0,95 m | Pantalla CRT/espectro (`SubViewport`), dial de volumen/scrub, botón play/stop/guardar, ranura de disco | **Alta (cierre sala señales)** |
 | `A-05` | **Mobiliario cálido Sala de Mando** | Mesa 2,2×1,1×0,78 m; lámpara; alfombra 3,5×2,5 m; sillas | Lámpara orientable con foco cálido real | Media |
@@ -84,6 +84,8 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | `A-07` | **Pico lejano con Domo Radar** | Montaña distante + radomo cúpula | Baliza roja superior parpadeante | Media |
 | `A-08` | **Pinos nevados y rocas alpinas (kit)** | Pinos 8–16 m; rocas 1–4 m | Estáticos en `MultiMesh` + LOD1/LOD2 | Media |
 | `A-09` | **Racks de servidores y Transformadores** | Rack 0,8×2,1×0,9 m; Transformador 3,2×2,6×2,4 m | Puerta/panel frontal, LEDs verde/rojo, palanca de reparación | Media |
+
+**Ficha A-02 (cerrada):** bbox local medido 2,45 × 2,59 × 4,25 m (x,y,z, objetivo 2,4 × 2,5 × 4,2 ±0,25/0,25/0,35), 12.168 tris y 6 draws. `DriverEye` es un `Empty` en `(-0,42, 1,75, -0,30)` con 0,35 m de despeje a cualquier malla opaca. Materiales PBR `SC_Body` (atlas albedo/roughness/metallic de 512 px con pintura, acero, interior, cristal, faro y baliza) y `SC_Track_L` / `SC_Track_R` (textura de banda continua para scroll de UV). Pivotes reales: `Door_L/R`, `Plow_Blade`, `Track_L/R`, `Wheel_L_01..05`, `Wheel_R_01..05`, `Cargo_Bed`, `Beacon`, `Headlight_L/R`. Animaciones de un canal cada una: `door_open_L`, `door_open_R`, `plow_lift`.
 
 ## 7. Audio
 

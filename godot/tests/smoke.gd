@@ -1403,6 +1403,54 @@ func _run() -> void:
 	_finish(failures)
 
 
+func _min_eye_clearance(vehicle: Snowcat) -> float:
+	var eye := vehicle.find_child("DriverEye", true, false) as Node3D
+	if eye == null:
+		return INF
+	var nearest := INF
+	for child in vehicle.model_root.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		var mesh := instance.mesh
+		if mesh == null:
+			continue
+		var glass := false
+		for surface in mesh.get_surface_count():
+			var material := instance.get_active_material(surface)
+			if material != null and material.resource_name.contains("Glass"):
+				glass = true
+		if glass:
+			continue
+		for vertex in mesh.get_faces():
+			nearest = minf(nearest, eye.global_position.distance_to(instance.global_transform * vertex))
+	return nearest
+
+
+func _check_model_shape(vehicle: Snowcat, failures: Array[String]) -> void:
+	var model := vehicle.model_root.get_child(0) as Node3D if vehicle.model_root.get_child_count() > 0 else null
+	_check(model != null, "Snowcat instancia la raíz del GLB para medirla", failures)
+	if model == null:
+		return
+	var bounds := AABB()
+	var first := true
+	var tris := 0
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var instance := child as MeshInstance3D
+		var mesh := instance.mesh
+		if mesh == null:
+			continue
+		var local := vehicle.global_transform.affine_inverse() * instance.global_transform * mesh.get_aabb()
+		bounds = local if first else bounds.merge(local)
+		first = false
+		tris += mesh.get_faces().size() / 3
+	var size := bounds.size if not first else Vector3.ZERO
+	_check(absf(size.x - 2.4) < 0.25, "el GLB mide 2,4 m de ancho (medido %.2f)" % size.x, failures)
+	_check(absf(size.y - 2.5) < 0.25, "el GLB mide 2,5 m de alto (medido %.2f)" % size.y, failures)
+	_check(absf(size.z - 4.2) < 0.35, "el GLB mide 4,2 m de largo (medido %.2f)" % size.z, failures)
+	_check(tris >= 8000 and tris <= 14000, "el GLB tiene entre 8.000 y 14.000 tris (medidos %d)" % tris, failures)
+	_check(model.find_child("DriverEye", true, false) != null,
+		"el GLB incluye el marcador DriverEye", failures)
+
+
 func _test_snowcat(failures: Array[String]) -> bool:
 	_release_actions()
 	var arena := SubViewport.new()
@@ -1426,6 +1474,7 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	var model := vehicle.model_root.get_child(0) as Node3D if vehicle.model_root.get_child_count() > 0 else null
 	_check(model != null and model.scene_file_path == Snowcat.MODEL_PATH and not vehicle.fallback.visible,
 		"Snowcat carga snowcat.glb y oculta el fallback", failures)
+	_check_model_shape(vehicle, failures)
 	var visible_budget := _count_budget(vehicle)
 	vehicle.fallback.visible = true
 	var fallback_budget := _count_budget(vehicle)
