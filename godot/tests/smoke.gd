@@ -1447,8 +1447,18 @@ func _check_model_shape(vehicle: Snowcat, failures: Array[String]) -> void:
 	_check(absf(size.y - 2.5) < 0.25, "el GLB mide 2,5 m de alto (medido %.2f)" % size.y, failures)
 	_check(absf(size.z - 4.2) < 0.35, "el GLB mide 4,2 m de largo (medido %.2f)" % size.z, failures)
 	_check(tris >= 8000 and tris <= 14000, "el GLB tiene entre 8.000 y 14.000 tris (medidos %d)" % tris, failures)
+	_check(_min_eye_clearance(vehicle) >= 0.30, "DriverEye con >=0,30 m de despeje", failures)
 	_check(model.find_child("DriverEye", true, false) != null,
 		"el GLB incluye el marcador DriverEye", failures)
+	var required_nodes: Array[String] = [
+		"Track_L", "Track_R",
+		"Wheel_L_01", "Wheel_L_02", "Wheel_L_03", "Wheel_L_04", "Wheel_L_05",
+		"Wheel_R_01", "Wheel_R_02", "Wheel_R_03", "Wheel_R_04", "Wheel_R_05",
+		"Door_L", "Door_R", "Plow_Blade", "Cargo_Bed", "Beacon", "Headlight_L", "Headlight_R",
+	]
+	for node_name in required_nodes:
+		_check(model.find_child(node_name, true, false) != null,
+			"el GLB incluye el nodo " + node_name, failures)
 
 
 func _test_snowcat(failures: Array[String]) -> bool:
