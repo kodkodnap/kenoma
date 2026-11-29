@@ -2,6 +2,16 @@ extends SceneTree
 ## Smoke test de los hitos 0–6:
 ## godot --headless --path . --script res://tests/smoke.gd
 
+class ContactStub extends Object:
+	var impulses: Array[Vector3] = []
+
+	func get_contact_count() -> int:
+		return impulses.size()
+
+	func get_contact_impulse(index: int) -> Vector3:
+		return impulses[index]
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -1708,16 +1718,30 @@ func _test_snowcat(failures: Array[String]) -> bool:
 		"el segundo operador conserva su cámara apagada", failures)
 	operator2.queue_free()
 	await process_frame
+	vehicle.set("_was_braking", false)
 	vehicle.exit()
 	_check(not vehicle.is_driving() and vehicle.get_driver() == null,
 		"Snowcat libera al conductor", failures)
 	if audio != null:
 		_check(str(audio.get("_last_event")) == "stop",
 			"salir del Snowcat dispara el apagado", failures)
-		await physics_frame
+		for i in 2:
+			await physics_frame
+		_check(str(audio.get("_last_event")) == "stop",
+			"el freno no suena sin conductor tras salir", failures)
 		vehicle.call("_tween_doors", true)
 		_check(str(audio.get("_last_event")) == "door",
 			"mover las puertas dispara el evento door", failures)
+		for i in 60:
+			await process_frame
+			var played_wait: Variant = audio.get("_played_events")
+			if played_wait is Array and (played_wait as Array).has("door") \
+					and (played_wait as Array).has("start") and (played_wait as Array).has("stop"):
+				break
+		var played_flow: Variant = audio.get("_played_events")
+		_check(played_flow is Array and (played_flow as Array).has("door")
+			and (played_flow as Array).has("start") and (played_flow as Array).has("stop"),
+			"entrar y salir de verdad sintetiza puerta, arranque y apagado", failures)
 	_check(operator.visible and not operator.collision.disabled
 		and operator.is_physics_processing() and operator.is_processing()
 		and operator.is_processing_input() and operator.is_processing_unhandled_input(),
@@ -1732,16 +1756,28 @@ func _test_snowcat(failures: Array[String]) -> bool:
 	if audio != null:
 		_check(not bool(audio.get("_engine_on")) and is_zero_approx(float(audio.get("_throttle"))),
 			"el audio apaga el motor al salir", failures)
-		_check(vehicle.has_method("_report_impact")
+		_check(vehicle.has_method("_check_impacts")
 			and vehicle.contact_monitor and vehicle.max_contacts_reported > 0,
-			"el Snowcat informa de impactos al audio", failures)
-		if vehicle.has_method("_report_impact"):
-			vehicle.call("_report_impact", 6000.0)
-			await process_frame
-			_check(str(audio.get("_last_event")) == "impact",
-				"un impacto por encima del umbral dispara el evento impact", failures)
+			"el Snowcat comprueba impulsos de contacto", failures)
+		if vehicle.has_method("_check_impacts"):
+			var contact := ContactStub.new()
+			contact.impulses = [Vector3(0.0, 2000.0, 0.0)]
+			vehicle.call("_check_impacts", contact)
+			await physics_frame
 			_check(_number(audio, "_impact", 0.0) > 0.0,
 				"el audio recibe la magnitud del impacto", failures)
+			for i in 3:
+				await physics_frame
+				vehicle.call("_check_impacts", contact)
+			_check(_number(vehicle, "debug_impact_count", 0.0) == 1.0,
+				"un contacto sostenido dispara un solo impacto", failures)
+			_check(str(audio.get("_last_event")) == "impact",
+				"un impulso por encima del umbral dispara impact", failures)
+			for i in 16:
+				await physics_frame
+			vehicle.call("_check_impacts", contact)
+			_check(_number(vehicle, "debug_impact_count", 0.0) == 2.0,
+				"tras el debounce un nuevo impacto vuelve a sonar", failures)
 	_release_actions()
 	arena.queue_free()
 	await process_frame

@@ -13,6 +13,7 @@ const WHEEL_RADIUS := 0.34
 const SPEED_DRAG := 12000.0
 const IMPACT_THRESHOLD := 1200.0
 const IMPACT_FULL_SCALE := 9000.0
+const IMPACT_DEBOUNCE := 0.25
 
 @export var engine_force: float = 9000.0
 @export var reverse_force: float = 4200.0
@@ -64,6 +65,8 @@ var _terrain_probe: TerrainMap = null
 var _track_method: String = ""
 var _audio: SnowcatAudio = null
 var _impact: float = 0.0
+var _impact_cooldown: float = 0.0
+var debug_impact_count: int = 0
 var _was_braking: bool = false
 var _beacon_light: OmniLight3D = null
 var _beacon_bulb: MeshInstance3D = null
@@ -210,9 +213,24 @@ func _emit_audio(kind: String, strength: float) -> void:
 
 
 func _report_impact(impulse: float) -> void:
+	if _impact_cooldown > 0.0:
+		return
+	_impact_cooldown = IMPACT_DEBOUNCE
+	debug_impact_count += 1
 	var strength := clampf(impulse / IMPACT_FULL_SCALE, 0.0, 1.0)
 	_impact = maxf(_impact, strength)
 	_emit_audio("impact", strength)
+
+
+## Umbral sobre los impulsos de contacto reales; el debounce evita reiniciar la envolvente.
+func _check_impacts(state: Object) -> void:
+	if _impact_cooldown > 0.0:
+		return
+	for i in int(state.call("get_contact_count")):
+		var impulse: Vector3 = state.call("get_contact_impulse", i)
+		if impulse.length() > IMPACT_THRESHOLD:
+			_report_impact(impulse.length())
+			return
 
 
 # ---------------------------------------------------------------- entrada
@@ -247,10 +265,11 @@ func _physics_process(delta: float) -> void:
 		throttle = 0.0
 		steer = 0.0
 		braking = true
-	if braking and not _was_braking:
+	if driver != null and braking and not _was_braking:
 		_emit_audio("brake", 0.7)
 	_was_braking = braking
 	_impact = maxf(0.0, _impact - delta * 2.0)
+	_impact_cooldown = maxf(0.0, _impact_cooldown - delta)
 	_restrain_cargo()
 	if _audio != null:
 		_audio.update_state(is_driving(), throttle, linear_velocity.length(), grounded,
@@ -384,10 +403,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var horizontal := Vector3(state.linear_velocity.x, 0.0, state.linear_velocity.z)
 		state.apply_force(-horizontal * brake_force * scale, Vector3.ZERO)
 		state.apply_torque(-state.angular_velocity * brake_torque * scale)
-	for i in state.get_contact_count():
-		var impulse := state.get_contact_impulse(i)
-		if impulse.length() > IMPACT_THRESHOLD:
-			_report_impact(impulse.length())
+	_check_impacts(state)
 
 
 func _track_factor(x: float, z: float) -> float:

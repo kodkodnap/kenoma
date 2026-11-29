@@ -48,6 +48,9 @@ var _last_event: String = ""
 var _event_kind: String = ""
 var _event_gain: float = 0.0
 var _event_time: float = 0.0
+var _event_queue: Array[Dictionary] = []
+var _played_events: Array[String] = []
+var _event_logged: bool = false
 
 
 func _ready() -> void:
@@ -90,9 +93,18 @@ func update_state(engine_on: bool, signed_throttle: float, speed_mps: float,
 
 func trigger_event(kind: String, strength: float) -> void:
 	_last_event = kind
+	if _event_kind != "" and _event_gain > 0.0:
+		_event_queue.append({"kind": kind, "gain": clampf(strength, 0.0, 1.0)})
+	else:
+		_start_event(kind, strength)
+
+
+## Un evento nuevo no corta al anterior: se encola para que la puerta también suene.
+func _start_event(kind: String, strength: float) -> void:
 	_event_kind = kind
 	_event_gain = clampf(strength, 0.0, 1.0)
 	_event_time = 0.0
+	_event_logged = false
 
 
 func _process(_delta: float) -> void:
@@ -159,9 +171,16 @@ func _event_sample(dt: float) -> float:
 	_event_time += dt
 	var length := float(EVENT_LENGTH.get(_event_kind, 0.4))
 	if _event_time >= length:
-		_event_kind = ""
-		_event_gain = 0.0
+		if _event_queue.is_empty():
+			_event_kind = ""
+			_event_gain = 0.0
+		else:
+			var next: Dictionary = _event_queue.pop_front()
+			_start_event(str(next.get("kind", "")), float(next.get("gain", 0.0)))
 		return 0.0
+	if not _event_logged:
+		_played_events.append(_event_kind)
+		_event_logged = true
 	var attack := clampf(_event_time / EVENT_ATTACK, 0.0, 1.0)
 	var decay := 1.0 - _event_time / length
 	var env := _event_gain * attack * decay * decay
