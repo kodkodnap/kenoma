@@ -1438,9 +1438,67 @@ func _run() -> void:
 			_check(cycle_console.is_open(), "E abre la terminal", failures)
 			cycle_console.close()
 
+	await _test_terrain_road(failures)
 	_check(await _test_snowcat(failures) == true,
 		"las pruebas del Snowcat terminan sin errores de ejecución", failures)
 	_finish(failures)
+
+
+func _test_terrain_road(failures: Array[String]) -> void:
+	# Llamada dinámica para que el test RED falle por ausencia del método, no por parse error.
+	var tm := TerrainMap.new()
+	var road_pts: Array = tm.call(&"road_points") if tm.has_method(&"road_points") else []
+	_check(road_pts.size() == 9, "pista del Snowcat definida por 9 puntos", failures)
+	var last_pt: Vector2 = road_pts[8] if road_pts.size() == 9 else Vector2.ZERO
+	_check(last_pt == TerrainMap.GATE_POS, "la pista termina en GATE", failures)
+
+	var gate := TerrainMap.GATE_POS
+	_check(TerrainMap.road_factor(gate.x, gate.y) >= 0.99, "GATE dentro de la calzada", failures)
+	# Punto interior del primer tramo (10.5,-33) -> (13,-64), con su perpendicular.
+	var axis := Vector2(11.75, -48.5)
+	var perp := Vector2(0.9968, 0.0803)
+	var near_pt := axis + perp * 3.0
+	var far_pt := axis + perp * 4.8
+	_check(TerrainMap.road_factor(near_pt.x, near_pt.y) >= 0.99,
+		"a 3 m del eje sigue dentro de la calzada", failures)
+	_check(TerrainMap.road_factor(far_pt.x, far_pt.y) <= 0.1,
+		"a 4,8 m del eje ya está fuera de la calzada", failures)
+
+	var max_jump := 0.0
+	if road_pts.size() == 9:
+		for i in range(road_pts.size() - 1):
+			var a: Vector2 = road_pts[i]
+			var b: Vector2 = road_pts[i + 1]
+			var steps := maxi(1, int(ceil(a.distance_to(b) / 2.0)))
+			var prev_y := TerrainMap.height_at(a.x, a.y)
+			for s in range(1, steps + 1):
+				var q: Vector2 = a.lerp(b, float(s) / float(steps))
+				var y := TerrainMap.height_at(q.x, q.y)
+				max_jump = maxf(max_jump, absf(y - prev_y))
+				prev_y = y
+	_check(max_jump < 1.5, "pista sin saltos de altura cada 2 m (max %.2f m)" % max_jump, failures)
+
+	var ring_y := -9999.0
+	if tm.has_method(&"height_for_ring"):
+		ring_y = float(tm.call(&"height_for_ring", 480.0, -300.0, 48.0, 480.0))
+	_check(absf(ring_y - TerrainMap.height_at(480.0, -300.0)) < 1.0,
+		"costura del anillo Outer sin salto de altura", failures)
+
+	var arena := SubViewport.new()
+	arena.own_world_3d = true
+	root.add_child(arena)
+	var terrain := TerrainBuilder.new() as TerrainBuilder
+	arena.add_child(terrain)
+	await process_frame
+	var ribbon := terrain.get_node_or_null("RoadRibbon") as StaticBody3D
+	var shape_node := ribbon.get_node_or_null("RoadRibbonShape") as CollisionShape3D if ribbon != null else null
+	var concave := shape_node.shape as ConcavePolygonShape3D if shape_node != null else null
+	_check(ribbon != null, "TerrainBuilder crea el nodo RoadRibbon", failures)
+	_check(concave != null and not concave.get_faces().is_empty(),
+		"RoadRibbon con colisión ConcavePolygonShape3D no vacía", failures)
+	_check(ribbon != null and ribbon.collision_layer == 1,
+		"RoadRibbon en la capa física 1", failures)
+	arena.queue_free()
 
 
 func _min_eye_clearance(vehicle: Snowcat) -> float:

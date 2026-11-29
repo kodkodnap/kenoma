@@ -142,6 +142,74 @@ func _ready() -> void:
 		col.name = "TerrainShape"
 		col.shape = shape
 		_collision.add_child(col)
+	_build_road_ribbon()
+
+
+## Cinta apisonada de 8 m con colisión propia para que el snowcat no dependa del grid del terreno.
+func _build_road_ribbon() -> void:
+	var pts: Array = TerrainMap.road_points()
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var faces := PackedVector3Array()
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var dir: Vector2 = (b - a).normalized()
+		var perp := Vector2(-dir.y, dir.x)
+		var steps := maxi(1, int(ceil(a.distance_to(b) / 2.0)))
+		var base := positions.size()
+		for s in range(steps + 1):
+			var center: Vector2 = a.lerp(b, float(s) / float(steps))
+			var left := center + perp * 4.0
+			var right := center - perp * 4.0
+			var lpos := Vector3(left.x, TerrainMap.height_at(left.x, left.y), left.y)
+			var rpos := Vector3(right.x, TerrainMap.height_at(right.x, right.y), right.y)
+			positions.append(lpos)
+			positions.append(rpos)
+			normals.append(Vector3.UP)
+			normals.append(Vector3.UP)
+			colors.append(_vertex_mask(left.x, lpos.y, left.y, Vector3.UP))
+			colors.append(_vertex_mask(right.x, rpos.y, right.y, Vector3.UP))
+		for s in steps:
+			var i0 := base + s * 2
+			var i1 := i0 + 1
+			var i2 := i0 + 2
+			var i3 := i0 + 3
+			faces.append(positions[i0])
+			faces.append(positions[i1])
+			faces.append(positions[i2])
+			faces.append(positions[i1])
+			faces.append(positions[i3])
+			faces.append(positions[i2])
+	if faces.is_empty():
+		return
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	var body := StaticBody3D.new()
+	body.name = "RoadRibbon"
+	body.collision_layer = 1
+	add_child(body)
+	var inst := MeshInstance3D.new()
+	inst.name = "RoadRibbonMesh"
+	inst.mesh = mesh
+	inst.material_override = _terrain_material
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(inst)
+
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	var col := CollisionShape3D.new()
+	col.name = "RoadRibbonShape"
+	col.shape = shape
+	body.add_child(col)
 
 
 func _build_far_ranges() -> void:
@@ -331,11 +399,11 @@ func _build_quad_mesh(x0: float, x1: float, z0: float, z1: float, step: float,
 		for rx in cols + 1:
 			var x := x0 + float(rx) * step
 			var idx := rz * stride + rx
-			var y := TerrainMap.height_at(x, z)
+			var y := TerrainMap.height_for_ring(x, z, step, inner_skip_half)
 			if overlap_drop < 0.0 and absf(x) < inner_skip_half + step * 1.1 \
 					and absf(z) < inner_skip_half + step * 1.1:
 				y += overlap_drop
-			var n := TerrainMap.normal_at(x, z)
+			var n := TerrainMap.normal_for_ring(x, z, step, inner_skip_half)
 			positions[idx] = Vector3(x, y, z)
 			normals[idx] = n
 			colors[idx] = _vertex_mask(x, y, z, n)

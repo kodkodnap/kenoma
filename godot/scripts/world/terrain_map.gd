@@ -9,6 +9,17 @@ const PEAK_CENTER := Vector2(52.0, -335.0)
 const CRAG_CENTER := Vector2(-205.0, -295.0)
 const RADIO_TOWER_POS := Vector2(390.0, -150.0)
 const GATE_POS := Vector2(-190.0, -720.0)
+const MAIN_ROAD_POINTS := [
+	Vector2(10.5, -33.0),
+	Vector2(13.0, -64.0),
+	Vector2(28.0, -104.0),
+	Vector2(10.0, -148.0),
+	Vector2(-36.0, -198.0),
+	Vector2(-86.0, -258.0),
+	Vector2(-128.0, -365.0),
+	Vector2(-168.0, -525.0),
+	GATE_POS,
+]
 
 static var _noise_ridge: FastNoiseLite
 static var _noise_hills: FastNoiseLite
@@ -79,6 +90,11 @@ static func _ensure_noise() -> void:
 
 ## Altura del terreno en coordenadas mundo (x, z). Determinista para co-op y props.
 static func height_at(x: float, z: float) -> float:
+	return _height_detail(x, z, 1.0)
+
+
+## Detalle del relieve; fine_weight atenúa el ruido fino en las mallas gruesas lejanas.
+static func _height_detail(x: float, z: float, fine_weight: float) -> float:
 	_ensure_noise()
 	var p := Vector2(x, z)
 	var dist_base := p.distance_to(Vector2(6.0, -14.0))
@@ -102,14 +118,14 @@ static func height_at(x: float, z: float) -> float:
 		ridge_wide = clampf(_noise_ridge_wide.get_noise_2d(x, z), 0.0, 1.0)
 	var hills_amp := lerpf(26.0, 20.0, wide_t)
 	var gully_amp := lerpf(11.5, 6.5, wide_t)
-	var gully_exp := lerpf(1.35, 1.08, wide_t)
+	var gully_exp := lerpf(1.12, 1.05, wide_t)
 	var ridge_amp := lerpf(44.0, 32.0, wide_t)
-	var ridge_exp := lerpf(1.45, 1.10, wide_t)
+	var ridge_exp := lerpf(1.18, 1.05, wide_t)
 
-	var valley := drift_val * lerpf(0.7, 3.2, near_relief)
-	valley += lerpf(hills_val, hills_wide, wide_t) * lerpf(3.4, hills_amp, near_relief)
-	valley += pow(lerpf(gully_val, gully_wide, wide_t), gully_exp) * lerpf(1.2, gully_amp, near_relief)
-	valley += pow(lerpf(ridge_val, ridge_wide, wide_t), ridge_exp) * ridge_amp * mid_relief
+	var valley := drift_val * lerpf(0.7, 3.2, near_relief) * fine_weight
+	valley += lerpf(hills_val * fine_weight, hills_wide, wide_t) * lerpf(3.4, hills_amp, near_relief)
+	valley += pow(lerpf(gully_val * fine_weight, gully_wide, wide_t), gully_exp) * lerpf(1.2, gully_amp, near_relief)
+	valley += pow(lerpf(ridge_val * fine_weight, ridge_wide, wide_t), ridge_exp) * ridge_amp * mid_relief
 
 	# Depresión suave del claro inmediato al norte frente al voladizo para abrir vista al valle.
 	var clearing_t := 1.0 - _smoothstep(42.0, 138.0, p.distance_to(Vector2(0.0, -74.0)))
@@ -130,7 +146,7 @@ static func height_at(x: float, z: float) -> float:
 	var rim_span := lerpf(560.0, 700.0, gap)
 	var rim_t := clampf((dist_base - rim_start) / rim_span, 0.0, 1.45)
 	var wall_hills := clampf(lerpf(hills_val, hills_wide, wide_t) * 0.5 + 0.5, 0.0, 1.0)
-	var alpine_wall := pow(rim_t, 1.35) * (75.0 + 90.0 * pow(wall_hills, 0.9))
+	var alpine_wall := pow(rim_t, 1.12) * (75.0 + 90.0 * pow(wall_hills, 0.9))
 	alpine_wall *= 1.0 - 0.92 * gap
 	valley += alpine_wall
 
@@ -144,7 +160,7 @@ static func height_at(x: float, z: float) -> float:
 	var peak_dist := p.distance_to(PEAK_CENTER)
 	if peak_dist < 170.0:
 		var pt := 1.0 - peak_dist / 170.0
-		var peak_h := 78.0 * pow(pt, 1.55)
+		var peak_h := 78.0 * pow(pt, 1.3)
 		var peak_crag := _noise_drift.get_noise_2d(x * 1.3, z * 1.3) * 5.2 * pt
 		if peak_dist < 10.0:
 			peak_crag = 0.0
@@ -153,7 +169,7 @@ static func height_at(x: float, z: float) -> float:
 	var crag_dist := p.distance_to(CRAG_CENTER)
 	if crag_dist < 155.0:
 		var ct_crag := 1.0 - crag_dist / 155.0
-		valley = maxf(valley, 66.0 * pow(ct_crag, 1.5) + ridge_val * 14.0 * ct_crag)
+		valley = maxf(valley, 66.0 * pow(ct_crag, 1.3) + ridge_val * 14.0 * ct_crag)
 
 	# 5. Cauce/hondonada helada serpenteando por el valle medio (z ~ -140..-195).
 	var creek_z := -156.0 + sin(x * 0.017) * 28.0 - cos(x * 0.008) * 16.0
@@ -176,7 +192,7 @@ static func height_at(x: float, z: float) -> float:
 	var road := road_factor(x, z)
 	if road > 0.001:
 		var road_target := _road_elevation(x, z)
-		valley = lerpf(valley, road_target, road * 0.85)
+		valley = lerpf(valley, road_target, road * 1.0)
 
 	# 8. Integración ajustada exclusivamente a la huella de la estación:
 	# Explanada frontal estrecha frente al garaje/vestíbulo (x: 2..36, z: -34.5..-25.5).
@@ -212,23 +228,17 @@ static func height_at(x: float, z: float) -> float:
 	return valley
 
 
+## Eje de la pista principal (9 puntos): compartido por altura, cinta y props.
+static func road_points() -> Array:
+	return MAIN_ROAD_POINTS
+
+
 ## Factor [0..1] indicando si (x, z) pertenece a la pista del Snowcat.
 static func road_factor(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	var min_d := 999.0
 
-	var main_road := [
-		Vector2(10.5, -33.0),
-		Vector2(13.0, -64.0),
-		Vector2(28.0, -104.0),
-		Vector2(10.0, -148.0),
-		Vector2(-36.0, -198.0),
-		Vector2(-86.0, -258.0),
-		Vector2(-128.0, -365.0),
-		Vector2(-168.0, -525.0),
-		GATE_POS,
-	]
-	min_d = minf(min_d, _polyline_distance(p, main_road))
+	min_d = minf(min_d, _polyline_distance(p, road_points()))
 
 	var ring_r := p.length()
 	min_d = minf(min_d, absf(ring_r - 250.0))
@@ -240,7 +250,7 @@ static func road_factor(x: float, z: float) -> float:
 	]
 	min_d = minf(min_d, _polyline_distance(p, trafo_road))
 
-	return _smoothstep(4.6, 2.0, min_d)
+	return _smoothstep(5.0, 3.0, min_d)
 
 
 static func normal_at(x: float, z: float) -> Vector3:
@@ -250,6 +260,26 @@ static func normal_at(x: float, z: float) -> Vector3:
 	var hd := height_at(x, z - eps)
 	var hu := height_at(x, z + eps)
 	return Vector3(hl - hr, 2.0 * eps, hd - hu).normalized()
+
+
+## Altura muestreada por un anillo: menos detalle fino lejos y costura continua con el anillo interior.
+static func height_for_ring(x: float, z: float, step: float, inner_skip_half: float) -> float:
+	var fine := 1.0 - _smoothstep(12.0, 48.0, step)
+	var seam := 1.0 - _smoothstep(inner_skip_half, inner_skip_half + 2.0 * step,
+		maxf(absf(x), absf(z)))
+	return lerpf(_height_detail(x, z, fine), height_at(x, z), seam)
+
+
+static func normal_for_ring(x: float, z: float, step: float, inner_skip_half: float) -> Vector3:
+	var eps := step
+	var hl := height_for_ring(x - eps, z, step, inner_skip_half)
+	var hr := height_for_ring(x + eps, z, step, inner_skip_half)
+	var hd := height_for_ring(x, z - eps, step, inner_skip_half)
+	var hu := height_for_ring(x, z + eps, step, inner_skip_half)
+	var n := Vector3(hl - hr, 2.0 * eps, hd - hu).normalized()
+	var seam := 1.0 - _smoothstep(inner_skip_half, inner_skip_half + 2.0 * step,
+		maxf(absf(x), absf(z)))
+	return n.lerp(normal_at(x, z), seam).normalized()
 
 
 ## Indica si el punto cae dentro del hueco estructural de la base cerrada.
@@ -283,13 +313,13 @@ static func _road_elevation(x: float, z: float) -> float:
 	_ensure_noise()
 	var p := Vector2(x, z)
 	var d := p.length()
-	if d < 46.0:
-		return -0.18
+	var inner := _smoothstep(46.0, 68.0, d)
 	var creek_z := -156.0 + sin(x * 0.017) * 28.0 - cos(x * 0.008) * 16.0
 	var creek_dip := _smoothstep(32.0, 0.0, absf(z - creek_z)) * 5.4 if absf(x) < 520.0 else 0.0
 	var gentle := _noise_hills.get_noise_2d(x * 0.65, z * 0.65) * 14.0
 	var rim_t := clampf((d - 280.0) / 560.0, 0.0, 1.0)
-	return clampf(gentle - 2.0 - creek_dip + rim_t * 36.0, -10.0, 48.0)
+	var outer := clampf(gentle - 2.0 - creek_dip + rim_t * 36.0, -10.0, 48.0)
+	return lerpf(-0.18, outer, inner)
 
 
 static func _raw_pad_elevation(x: float, z: float) -> float:
