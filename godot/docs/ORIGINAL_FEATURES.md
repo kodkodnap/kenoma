@@ -5,6 +5,10 @@
 > de sistemas y entidades se conservan solo como referencia de diseño y vivirán en `data/` para poder
 > renombrarlos sin tocar código.
 >
+> **Aviso:** este es un catálogo de referencia del juego ORIGINAL, no la especificación de Kenoma.
+> Sus números de hito, tamaño de mapa (1,4 km) y velocidades de ATV son históricos; la verdad de
+> Kenoma está en `TASKS.md`, `DESIGN.md`, `PILOT_SIGNAL_WING.md` y `snowcatspec.md`.
+>
 > **Fuente principal:** wiki oficial de Voices of the Void, <https://voicesofthevoid.wiki.gg>.
 > Consulta: 2026-10-30. Versión estable documentada: **0.9.0n**. La wiki sigue viva; este catálogo
 > registra lo investigado, no pretende ser una copia literal de cada artículo.

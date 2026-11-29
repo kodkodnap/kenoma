@@ -6,9 +6,9 @@
 > - [`../../references/art-direction/base-cutaway-3d.png`](../../references/art-direction/base-cutaway-3d.png)
 > - [`../../references/art-direction/base-floorplan-2d.png`](../../references/art-direction/base-floorplan-2d.png)
 >
-> **Flujo con OpenCode + Blender MCP:** En fases de arquitectura y mecánicas se usan placeholders
+> **Flujo con modelos grandes (Google/Gemini y ChatGPT/Codex) + OpenCode/Blender MCP:** En fases de arquitectura y mecánicas se usan placeholders
 > limpios en Godot con medidas y cotas reales. Cada objeto definitivo pendiente tiene abajo su
-> **Ficha para OpenCode / Blender MCP** para modelarlo en local manteniendo una sola línea visual.
+> **Ficha para los modelos grandes** (ejecución acotada con OpenCode / Blender MCP) para modelarlo en local manteniendo una sola línea visual.
 
 ## 1. Dirección de arte (Biblia Visual)
 
@@ -30,7 +30,7 @@
 | Máquina principal | < 15.000 | 2–4 | Consolas de señales, servidores, transformadores |
 | Vehículo (Snowcat) | < 20.000 | 3–6 | Orugas, cabina, faros, zona de carga |
 | Edificio modular | < 45.000 | 8–16 | Base principal en voladizo + garaje |
-| Vegetación | < 600 por variante | MultiMesh | Pinos nevados (3–4 variantes + LOD) |
+| Vegetación | < 600 por variante | MultiMesh | Pinos nevados (6 variantes + LOD; ver `PILOT_SIGNAL_WING.md`) |
 | Entidad | < 12.000 | 1–3 | Rig simple si se anima |
 
 Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls, 60 FPS** en GTX 1050.
@@ -45,7 +45,7 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 - **Colisiones:** cajas simples en Godot o sufijos `-col` sencillos; nunca usar mallas complejas como collider.
 - **Texturas PBR:** albedo, roughness y metallic estilizados (máx. 2048×2048 en héroes/edificio; 512–1024 en props).
 
-## 4. Pipeline y Prompt estándar para OpenCode + Blender MCP / Meshy
+## 4. Pipeline y Prompt estándar (diseño: modelos grandes; ejecución: OpenCode + Blender MCP / Meshy)
 
 ### Prompt base consistente (estilo Kenoma)
 > *"Stylized semi-realistic PBR 3D asset (Firewatch meets Pacific Drive), 1980s retro-industrial brutalist mountain research equipment, clean readable silhouette, subtle worn painted metal / concrete textures, no photorealism, no logos, game-ready topology, neutral lighting."*
@@ -53,7 +53,7 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 ### Pasos
 1. Definir medidas y partes móviles en la tabla de especificaciones (Sección 6).
 2. Dejar placeholder en Godot a escala real para validar jugabilidad y distancia.
-3. Modelar/generar en local con **OpenCode + Blender MCP** (o refinar Meshy en Blender).
+3. Diseñar con **modelos grandes (Google/Gemini y ChatGPT/Codex)** y ejecutar en local con **OpenCode + Blender MCP** (o refinar Meshy en Blender).
 4. Exportar `.glb` a `godot/assets/models/` y guardar referencia cruda si aplica en `references/<nombre>/`.
 5. Registrar tris, fuente y notas en este archivo.
 
@@ -67,11 +67,11 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | Disco de señal | `scenes/items/disk_media.tscn` | < 100 | hecho | 0,24×0,02×0,16 m; placa `Label3D` + LED |
 | Bandeja de discos | `scripts/interaction/disk_dock.gd` | 0 | hecho | Ranura física de inserción |
 | Prototipos heredados (`TestMachine`, `TestItem`) | `scenes/machines/test_machine.tscn`, `scenes/items/test_item.tscn` | < 500 | **a retirar** | Se eliminan al rehacer la base y actualizar el smoke |
-| Snowcat A-02 | `assets/models/snowcat.glb` | 2.336 | modelado, pendiente de integrar en Godot | 22 nodos con pivotes (puertas, orugas, ruedas, pala); UV continuo en orugas para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift` |
+| Snowcat A-02 | `assets/models/snowcat.glb` | 12.168 | integrado en Godot (desde `7395dfe`) | 25 nodos con pivotes (puertas, orugas, ruedas, pala); 3 materiales con textura (`SC_Body`, `SC_Track_L`, `SC_Track_R`); UV continuo en orugas para scroll; animaciones `door_open_L`, `door_open_R`, `plow_lift`. Bbox 4,250 × 2,446 × 2,590 m; artefacto definitivo: GLB modificado + `Untitled.blend` + texturas `SC_*` (ver `snowcatspec.md`) |
 
-## 6. Fichas de modelos pendientes para OpenCode + Blender MCP
+## 6. Fichas de modelos pendientes (diseño: modelos grandes; ejecución: OpenCode + Blender MCP)
 
-*(Estas fichas definen qué necesita el juego para que OpenCode pueda modelarlo en Blender con medidas reales y coherentes con las 2 imágenes de referencia).*
+*(Estas fichas definen qué necesita el juego para que los modelos grandes lo diseñen y OpenCode lo modele en Blender con medidas reales y coherentes con las 2 imágenes de referencia).*
 
 | ID | Asset | Medidas aprox. (m) | Partes móviles / nodos requeridos | Prioridad |
 |---|---|---|---|---|
@@ -84,6 +84,8 @@ Presupuesto objetivo de escena: **< 600k triángulos visibles, < 1000 draw calls
 | `A-07` | **Pico lejano con Domo Radar** | Montaña distante + radomo cúpula | Baliza roja superior parpadeante | Media |
 | `A-08` | **Pinos nevados y rocas alpinas (kit)** | Pinos 8–16 m; rocas 1–4 m | Estáticos en `MultiMesh` + LOD1/LOD2 | Media |
 | `A-09` | **Racks de servidores y Transformadores** | Rack 0,8×2,1×0,9 m; Transformador 3,2×2,6×2,4 m | Puerta/panel frontal, LEDs verde/rojo, palanca de reparación | Media |
+
+> Nota: la elevación del ala de mando / Sala de Control de Señales (y=4,5 frente a y=6,0) se documenta en `PILOT_SIGNAL_WING.md`; las cotas de esta tabla se conservan sin cambios.
 
 ## 7. Audio
 

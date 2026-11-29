@@ -5,6 +5,7 @@
 > La memoria viva del proyecto, los hitos y las skills obligatorias están en
 > [`godot/AGENTS.md`](godot/AGENTS.md); la visión y el diseño, en
 > [`godot/docs/DESIGN.md`](godot/docs/DESIGN.md).
+> **Kenoma se desarrolla activamente en `godot/`:** los modelos grandes (Google/Gemini y ChatGPT/Codex) deciden y revisan el diseño; OpenCode y trabajadores ligeros ejecutan encargos acotados.
 >
 > La raíz de este repo (código en `src/` y `test/`, Three.js + TypeScript + Vite,
 > `index.html`, `vite.config.ts`) queda **congelada como archivo histórico**: no se
@@ -16,7 +17,7 @@
 
 ## Skills obligatorias
 
-Ninguna para el desarrollo activo; la tabla válida es la de `godot/AGENTS.md`. Se listan
+Ninguna para el archivo web congelado; para desarrollo activo en Godot rige la tabla de `godot/AGENTS.md`, que se carga siempre como `instructions`. Se listan
 las del archivo congelado para que el router de skills siga alineado:
 
 - `vitest` — solo si algún día se retoma `test/` del archivo web.

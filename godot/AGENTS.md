@@ -11,7 +11,7 @@
 
 ## Skills obligatorias
 
-Antes de tocar `godot/`, cargar las skills correspondientes si están disponibles en el entorno:
+Antes de tocar `godot/`, cargar siempre la skill que corresponda: además de la tabla, cualquier skill de `.agents/skills` cuya descripción (`Use when`) encaje con la tarea, aunque no figure aquí:
 
 | Si tocas… | Skill |
 |---|---|
@@ -29,18 +29,19 @@ Antes de tocar `godot/`, cargar las skills correspondientes si están disponible
 - **Flujo multi-máquina:** no meter todo en un solo PC; mantener estaciones separadas e incluir **impresora matricial física** para salidas en papel.
 - **Mapa grande:** valle alpino nevado donde el **snowcat** es obligatorio para recorrer distancias largas.
 - **Modelado con OpenCode + Blender MCP:** en Godot se prototipa con placeholders a escala real (`1 u = 1 m`) y las especificaciones para modelado definitivo se mantienen actualizadas en `docs/ASSETS.md` §6.
-- **Arquitectura técnica:** Godot **4.7.2 stable**, **Forward+**, GDScript con tipado estático; lógica pura en `scripts/core/`, datos en `data/`, UI en `SubViewport`, presupuesto `< 1000` draw calls y `< 150k` triángulos visibles.
+- **Arquitectura técnica:** Godot **4.7.2 stable**, **Forward+**, GDScript con tipado estático; lógica pura en `scripts/core/`, datos en `data/`, UI en `SubViewport`, presupuesto `< 1000` draw calls y `< 600k` triángulos visibles.
+- **Autoridad de diseño:** los modelos grandes (Google/Gemini y ChatGPT/Codex) toman las decisiones de diseño y revisan los entregables; OpenCode y trabajadores ligeros ejecutan encargos acotados y totalmente especificados.
 
 ## Estado actual del código
 
-- **Construido y verificado (334 checks en `tests/smoke.gd`):**
+- **Construido y verificado (384 checks en `tests/smoke.gd`):**
   - Jugador (`4/8/1,5 m/s`, stamina, linterna), interacción física (`Interactable`, `Grabbable`, `Inventory`, diales angulares `RotaryKnob`, `DiskMedia`/`DiskDock`).
   - Energía pura (`PowerSystem`, 3 transformadores, breaker de 5 circuitos).
   - Señales puras (`SignalSystem`, catálogo JSON) + consolas físicas de Coordinates, Descargas y Procesado (falta Playback físico, Impresora Matricial y quitar overlay).
   - Ciclo diario (`GameClock`, `DailyTask`, `Economy`, `DailyCycle`).
-- **Siguiente paso en línea recta (Hito 7):**
-  - Reemplazar la base placeholder v1 (`BaseLayout`/`BaseBuilder` de 22 salas cuadradas) por la **nueva Estación Kenoma en voladizo y espacios amplios**.
-  - Completar Playback físico + Impresora Matricial, retirar el overlay `SignalConsole` y limpiar prototipos viejos (`TestMachine`, `TestItem`, `TestPanel`).
+- **Cierre del Hito 7:**
+  - **Hecho:** la base placeholder v1 (`BaseLayout`/`BaseBuilder` de 22 salas cuadradas) ya fue reemplazada por la **Estación Kenoma en voladizo y espacios amplios**; los kits visuales 1-4 están construidos (ver `docs/PILOT_SIGNAL_WING.md`).
+  - Pendiente: completar Playback físico + Impresora Matricial, retirar el overlay `SignalConsole` y limpiar prototipos viejos (`TestMachine`, `TestItem`, `TestPanel`).
 
 ## Verificación obligatoria (en local con Godot)
 

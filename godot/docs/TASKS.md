@@ -5,7 +5,7 @@
 > **Regla:** un hito solo se marca **hecho** cuando pasa `--headless --import`, pasa
 > `tests/smoke.gd` entero, se verifica visualmente en Forward+ y la documentación queda al día.
 
-## Estado actual (Base técnica ya construida — 334 checks en verde)
+## Estado actual (Base técnica ya construida — 384 checks en verde)
 
 Los hitos iniciales construyeron la base sistémica pura en `scripts/core/` y los primeros
 prototipos jugables. Se **conserva toda la lógica pura y la interacción física** que ya funciona:
@@ -16,7 +16,7 @@ prototipos jugables. Se **conserva toda la lógica pura y la interacción físic
 | **Energía (`PowerSystem`)** | 3 transformadores, breaker de 5 circuitos, sobrecarga, apagones y luces por zona | Se adapta al nuevo plano de base y sótano |
 | **Señales (`SignalSystem`)** | Catálogo JSON, ping, alineación, descarga, procesado (`FASE → LOCK`), exportación a disco y venta | Falta cerrar Playback físico, quitar overlay de señal e integrar Impresora Matricial |
 | **Ciclo diario (`DailyCycle`)** | Reloj (`GameClock`), tareas diarias, economía, tienda y entregas | Adaptar entregas a plataforma del edificio / zonas alternativas |
-| **Base v1 (`BaseLayout`/`BaseBuilder`)** | 22 salas cuadradas estilo Alpha Root Base placeholder | **Se sustituye en el Hito 7** por la nueva Estación Kenoma en voladizo |
+| **Base v1 (`BaseLayout`/`BaseBuilder`)** | 22 salas cuadradas estilo Alpha Root Base placeholder | **Sustituida en el Hito 7** por la nueva Estación Kenoma en voladizo |
 | **Prototipos (`TestMachine`, `TestItem`, `TestPanel`)** | Escenas de prueba iniciales de los hitos 1–2 | **Retirar** en el Hito 7 al actualizar el smoke |
 
 ---
@@ -25,8 +25,8 @@ prototipos jugables. Se **conserva toda la lógica pura y la interacción físic
 
 | # | Hito | Objetivo principal | Estado |
 |---:|---|---|---|
-| **0–6** | Fundación sistémica (prototipo v1) | Jugador, interacción, energía, cadena de señal parcial, ciclo diario (334 checks) | **hecho (base conservada)** |
-| **7** | **Nueva Base en Voladizo + Estación de Señales Completa** | Rehacer `BaseLayout`/`BaseBuilder` con la arquitectura amplia de las 2 referencias (ala en voladizo, luz cálida, pasillo 3 m, garaje abajo, sin vallas), cerrar Playback físico + Impresora Matricial, retirar overlay de señales y `TestMachine`/`TestItem`/`TestPanel` | **siguiente** |
+| **0–6** | Fundación sistémica (prototipo v1) | Jugador, interacción, energía, cadena de señal parcial, ciclo diario (384 checks) | **hecho (base conservada)** |
+| **7** | **Nueva Base en Voladizo + Estación de Señales Completa** | Ya hecho: `BaseLayout`/`BaseBuilder` sustituidos por la Estación Kenoma en voladizo y los kits visuales 1–4 construidos (ver `PILOT_SIGNAL_WING.md`). Queda cerrar Playback físico + Impresora Matricial, retirar el overlay de señales y limpiar `TestMachine`/`TestItem`/`TestPanel`. Arquitectura amplia de las 2 referencias: ala en voladizo, luz cálida, pasillos ≥ 3,5 m, garaje abajo, sin vallas | **siguiente (en curso)** |
 | **8** | **Valle Alpino Grande + Snowcat** | Mapa exterior grande nevado (hora azul, pinos, claro frontal, pico lejano con domo radar rojo), **Snowcat de orugas** con física/carga, 24 platos, 3 transformadores, 3 radares y entregas en plataforma | pendiente |
 | **9** | **Servidores, Consola y Hashcodes** | `ServerSystem` en sala amplia de servidores, minijuego de reparación, calibración de platos e impresión física de hashcodes en la impresora matricial | pendiente |
 | **10** | **Supervivencia y Atmósfera (Stats & Clima)** | `PlayerStats` (hambre, salud sin barra invasiva, sueño, paranoia/estrés), clima alpino (ventisca/niebla/tormenta) afectando nieve, visibilidad y snowcat | pendiente |
@@ -63,7 +63,7 @@ overlays sobrantes.
 
 ### Criterio de aceptación del Hito 7
 - [ ] El jugador aparece en una base con **ala de mando en voladizo** y vista real desde el ventanal hacia el claro nevado y hacia la salida del garaje abajo.
-- [ ] Todas las salas y pasillos son amplios (pasillos ≥ 3 m, techos ≥ 3,5 m) y tienen contraste claro entre interior cálido e exterior frío.
+- [ ] Todas las salas y pasillos son amplios (pasillos ≥ 3,5 m, techos ≥ 3,8–4,2 m) y tienen contraste claro entre interior cálido e exterior frío.
 - [ ] Las 4 máquinas de la cadena de señal (Coordinates, Descargas, Playback, Procesado) son físicas en la sala + Impresora Matricial activa; `SignalConsole` overlay eliminado.
 - [ ] Presupuesto estable: `< 1000` draw calls y `< 600k` triángulos visibles.
 - [ ] `--headless --import` limpio y `tests/smoke.gd` actualizado en verde.

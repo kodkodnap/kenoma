@@ -287,6 +287,8 @@ Medido (2026-11-21, sala `signal` con ventanal): **244 draw calls / 52266 trián
 (límites 1000 / 600000). El cristal, los marcos, el fondo frío y los nueve detalles van en los batches
 `glass`, `cold` y `light`, sin mallas sueltas nuevas.
 
+Las mediciones con fecha de arriba son históricas; la serie actual y completa está en `PILOT_SIGNAL_WING.md` y `SNOWCAT_INTEGRATION.md` (250 draw calls / 141.790 triángulos visibles).
+
 Regla: la geometría fija de una máquina se construye dentro de `MachineMesh.begin_batch(parent)` y
 `end_batch(parent)`. Las piezas que animan un pivote no entran en el lote.
 
@@ -333,7 +335,8 @@ Cada hito añade sus comprobaciones al smoke antes de implementar (TDD).
 | SignalSystem / SignalConsole | parcial | 8 señales, catálogo JSON, cadena y venta; falta Playback físico + Impresora Matricial y quitar overlay |
 | DailyCycle / CycleConsole | hecho | 75 min/día, tarea, tienda, entregas, multa y bonus; snapshot en memoria |
 | Estación física (Coords, Descargas, Procesado) | hecho | Consolas físicas con dial angular y disco físico; pendiente Playback + Impresora Matricial (Hito 7) |
-| Snowcat, mapa alpino, servidores y guardado | pendiente | Hitos 8, 9 y 15 |
+| Snowcat | integrado | Ver `SNOWCAT_INTEGRATION.md` y `snowcatspec.md` (12.168 tris) |
+| Mapa alpino, servidores y guardado | pendiente | Hitos 8, 9 y 15 |
 
 ## 12. Cómo añadir un sistema
 

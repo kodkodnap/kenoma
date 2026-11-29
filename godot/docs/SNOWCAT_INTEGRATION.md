@@ -1,5 +1,7 @@
 # Snowcat — integración y verificación
 
+> **Informe histórico:** la captura y las mediciones de abajo corresponden al GLB anterior, anteriores al GLB modificado (12.168 tris, 25 nodos, 3 materiales con textura, integrado desde `7395dfe`). La especificación vigente está en [`snowcatspec.md`](snowcatspec.md).
+
 Worker: `task_718548d16fca` / `ctx_99ce53a9aeab`.
 
 ## Plan

@@ -2,6 +2,8 @@
 
 > **Objetivo único:** sustituir la geometría de bloques solo en el **exterior del voladizo** y la **Sala de Control de Señales (`y = 6.0`)** hasta igualar la lectura visual de `references/art-direction/base-exterior.png` y `base-interior-signal-room.png`, validando con capturas fijas en Forward+ antes de extender el kit al resto de la base.
 
+> **Autoridad de diseño:** los modelos grandes (Google/Gemini y ChatGPT/Codex) deciden y revisan el diseño; los workers `hy4-flash-free` ejecutan encargos acotados. Las cifras de este documento se conservan como registro.
+
 ---
 
 ## 1. Reglas de ejecución (para Blender MCP + OpenCode)

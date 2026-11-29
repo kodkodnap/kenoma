@@ -67,7 +67,7 @@ transformadores, imprimir reportes y entregar tu trabajo.
 
 | Zona | Contenido | Escala / Concepto |
 |---|---|---|
-| Estación principal | Ala de mando en voladizo, pasillos de 3 m, salas amplias, garaje y sótano | Edificio en ladera sin vallas metálicas alrededor |
+| Estación principal | Ala de mando en voladizo, pasillos de ≥ 3,5 m, salas amplias, garaje y sótano | Edificio en ladera sin vallas metálicas alrededor |
 | Claro frontal y pista | Salida del garaje, aparcamiento del snowcat, postes de madera, bosque de pinos | Abierto y visible desde el ventanal elevado |
 | Valle alpino nevado | Platos satelitales, transformadores, torres, radares y futuras estructuras/POIs | Mapa grande (~2–3+ km efectivos); ir a pie a zonas lejanas cuesta 1–2 días |
 | Pico lejano | Domo radar / antena con baliza roja parpadeante | Referencia visual constante desde el ventanal |
@@ -139,7 +139,7 @@ La distribución anterior de 22 salas cuadradas (`Alpha Root Base` placeholder) 
 - **Godot 4.7.2 stable · Forward+ · GDScript tipado estático.**
 - Presupuesto objetivo: `< 1000` draw calls, `< 600k` triángulos visibles, `60 FPS` en hardware modesto (GTX 1050).
 - Lógica pura desacoplada en `scripts/core/`, datos en `data/`, verificación con `tests/smoke.gd`.
-- **Pipeline de modelos:** prototipado con placeholders dimensionados en Godot + fichas técnicas en `docs/ASSETS.md` para generar los modelos definitivos en **OpenCode + Blender MCP** cuando corresponda.
+- **Pipeline de modelos:** prototipado con placeholders dimensionados en Godot + fichas técnicas en `docs/ASSETS.md` para generar los modelos definitivos en **OpenCode + Blender MCP** cuando corresponda. **Autoridad de diseño:** los modelos grandes (Google/Gemini y ChatGPT/Codex) deciden y revisan; OpenCode y trabajadores ligeros ejecutan encargos acotados.
 
 ## 10. Anti-objetivos
 
